@@ -40,6 +40,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 
 **ausearch (pesquisa no registo do `auditd`)** — ferramenta que procura eventos no log do `auditd` por etiqueta (`-k`), programa (`-x`), utilizador ou hora (`-ts recent`), e com `-i` traduz os números para nomes. Pesquisar por programa em vez de por etiqueta foi o que desfez a dúvida da Entrada #121. (Entrada #121)
 
+**Autenticação por certificado (cliente)** — forma de provar a identidade a um serviço com um certificado digital e a respetiva chave privada, em vez de utilizador e password. No lab, os comandos de administração do indexer do Wazuh passaram a usar o certificado `admin.pem` (com `sudo`, porque a chave só é legível pelo administrador), depois de a password do `admin` falhar de forma intermitente. *Analogia:* em vez de dizer um código à porta, mostra-se um cartão de acesso. O certificado de administrador tem poderes totais: usa-se só em operações concretas. (Entrada #160)
+
 **Autoridade de certificação (CA)** — entidade que assina certificados, atestando que uma chave pública pertence a quem diz pertencer. Os browsers confiam nas CA que conhecem; uma CA desconhecida gera um aviso. No lab foi criada uma CA interna no OPNsense, não instalada nos postos: o aviso mantém-se e a confiança verifica-se pela impressão digital. (#156)
 
 **Base de dados** — sistema organizado para guardar, consultar e gerir dados de forma estruturada (ex: tabelas com linhas e colunas, como a tabela `users` do DVWA). Aplicações web normalmente comunicam com uma base de dados para guardar e recuperar informação (utilizadores, produtos, mensagens, etc.).
@@ -59,6 +61,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 **Camada 2 (L2) e domínio de broadcast** — o nível da rede em que as máquinas falam diretamente umas com as outras, sem router, como pessoas na mesma sala. Tudo o que está no mesmo switch (ou no mesmo LAN Segment do VMware) partilha o mesmo domínio de broadcast. Para sair da sala é preciso passar por um router (gateway). No lab, "Ciber" e "DMZ" são duas salas diferentes; mudar o IP de uma máquina não a muda de sala. (Entradas #127, #128)
 
 **Canal seguro (*secure channel*)** — ligação de confiança entre um computador membro do domínio e o controlador de domínio, baseada na password da conta desse computador. Se quebrar, a autenticação normal no domínio nesse computador pode falhar (os inícios de sessão com credenciais guardadas em cache podem continuar a funcionar). No lab, verificado com `Test-ComputerSecureChannel` depois da reversão do DC. (#143)
+
+**Canário (evento-canário)** — estímulo controlado e periódico, feito de propósito para percorrer uma cadeia de deteção; se o alerta esperado não chegar dentro do prazo, a cadeia está avariada. No desenho do 10.4, é tráfego de rede com uma marca própria que o Suricata tem de detetar, e não um registo injetado diretamente no Wazuh, que contornaria o sensor. *Analogia:* a ronda do vigilante, que passa à frente das câmaras a horas certas para confirmar que gravam. (Entrada #159)
 
 **CEPD (Comité Europeu para a Proteção de Dados)** — órgão europeu que reúne as autoridades de proteção de dados de cada país e publica orientações sobre como aplicar o RGPD. Por exemplo, explica quando se considera que uma entidade "tomou conhecimento" de uma violação (quando tem um grau razoável de certeza de que ocorreu), admitindo uma investigação inicial curta (Entrada #116).
 
@@ -82,6 +86,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 
 **Conformidade / Não conformidade** — estar *conforme* é o sistema cumprir aquilo que a política ou a norma exige; *não conforme* é haver uma diferença entre o exigido e o real. Encontrar uma não conformidade não é falha da auditoria, é o seu objetivo; depois corrige-se e volta-se a verificar (Entrada #115: mínimo de passwords a 7 em vez de 16, e retenção de 90 dias que nada aplicava).
 
+**Conjunto de regras (ruleset, Suricata)** — pacote de assinaturas que o Suricata usa para reconhecer tráfego suspeito (por exemplo, os conjuntos *ET Open* `emerging-scan` ou `emerging-web_server`). O Suricata só deteta aquilo para que tem regras: no lab, só estavam ativos dois conjuntos (varrimentos e respostas suspeitas), e por isso os pedidos de injeção de SQL e XSS não geraram alerta. (Entrada #159)
+
 **Consolidação de snapshot** — reunir os ficheiros de disco associados aos snapshots numa cadeia mais curta; pode libertar espaço, mas não o garante, e não equivale a apagar necessariamente todos os dados dos snapshots. O VMware assinala quando é necessária (`snapshot.needConsolidate = TRUE`). Pela política do lab, não se consolida sem as verificações da R3. (#132, #133)
 
 **Container (Docker)** — ambiente isolado e leve que empacota uma aplicação com tudo o que precisa para correr, sem depender do sistema à volta.
@@ -91,6 +97,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 **Contentor (container) Docker** — caixa isolada onde corre uma aplicação com tudo o que ela precisa, gerida pelo motor Docker. No lab, o DVWA corre num contentor chamado `dvwa`. Um contentor pode estar `Up` (a correr) e, mesmo assim, ter o serviço lá dentro em baixo — foi o caso da Entrada #108. (Entrada #124)
 
 **Controlador de Domínio (Domain Controller, DC)** — servidor Windows que corre o Active Directory e valida os inícios de sessão do domínio. Guarda a base de dados de contas e aplica as políticas de segurança (GPOs). Precisa de um IP estável e de ser o servidor de DNS dos clientes do domínio, para que estes o consigam localizar (mudar o IP de um DC sem atualizar o DNS dos clientes parte o domínio).
+
+**Controlo positivo** — teste feito de propósito para provocar um resultado que se sabe que tem de aparecer, para provar que o instrumento de medida funciona. Sem ele, uma ausência de alertas tanto pode querer dizer «não houve nada» como «o sensor está parado». No lab, um `nmap` gerou o alerta conhecido do Suricata (SID 2024364), o que deu valor à ausência de alertas nos testes web. (Entrada #159)
 
 **Cookie de sessão** — pequeno pedaço de dados guardado pelo browser que identifica uma sessão de utilizador autenticado num site.
 
@@ -121,6 +129,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 **describeTicket (impacket-describeTicket)** — ferramenta do impacket que abre um ticket Kerberos guardado (ficheiro `.ccache`) e mostra os seus detalhes: a conta, o serviço (SPN) e, sobretudo, o tipo de cifra usado. Na Entrada #119 serviu para confirmar que o ticket da conta gMSA vinha em AES-256 (etype 18), e não no RC4 fraco — e que, sem a chave, nem a própria ferramenta o conseguia abrir, a mesma posição do atacante.
 
 **Desvio fundamentado** — decisão escrita de não cumprir parte do roteiro, com a razão, a evidência e o que fica por fazer. Não é abandonar nem declarar concluído: o objetivo não alcançado fica identificado. No lab, o bloco 10.3 fechou com desvio fundamentado (segmento OPT2 não implementado por impedimento técnico). (#155)
+
+**Deteção de silêncio** — capacidade de dar por falta de eventos que deviam chegar, para distinguir «está tudo calmo» de «a cadeia de deteção avariou». Precisa de uma fonte de atividade esperada (sinal de vida, canário), de uma janela de tempo e de um aviso que não dependa da peça que falhou. Desenhada no 10.4 com duas camadas e independência parcial. (Entrada #159)
 
 **DHCP** — protocolo que atribui automaticamente um endereço IP a um dispositivo quando este se liga a uma rede.
 
@@ -158,7 +168,7 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 
 **Falso positivo** — um alerta de segurança que aponta para uma atividade suspeita mas que, investigado, se revela benigno. Na Entrada #88, um alerta de nível 15 (o mais alto observado no lab) disparou por um ficheiro `.ps1` temporário criado automaticamente pelo próprio PowerShell — um comportamento legítimo do sistema, não um ataque. Lição central: o nível de um alerta não decide se é real, só a investigação da origem o faz.
 
-**Ficheiros apagados mas ainda abertos** — quando um programa tem um ficheiro aberto e esse ficheiro é apagado (por exemplo, numa atualização), o nome desaparece, mas o espaço só é libertado quando o programa o fecha. O `du` não os vê; o `df` conta-os. No lab, 1 267 MiB na `/`, libertados ao fechar os programas. (#156)
+**Ficheiros apagados mas ainda abertos** — quando um programa tem um ficheiro aberto e esse ficheiro é apagado (por exemplo, numa atualização), o nome desaparece, mas o espaço só é libertado quando o programa o fecha. O `du` não os vê; o `df` conta-os. No lab, 1 267 MiB na `/`, libertados ao fechar os programas. (#156) A 06/12 (#160), 27 969 MiB na `/home` ficaram presos pelo `virtiofsd`, o serviço da aplicação Claude que partilha pastas com o assistente, depois de o VMware apagar o diferencial de um snapshot que o assistente tinha consultado; fechar e reabrir a aplicação libertou-os.
 
 **Filebeat** — componente do stack Wazuh responsável por transportar os alertas gerados pelo Wazuh Manager até ao Wazuh Indexer, de forma cifrada (TLS). Instalado e configurado com o módulo oficial `wazuh-filebeat` na Entrada #84, como uma "correia de transmissão" entre o motor de deteção e o motor de indexação/pesquisa.
 
@@ -201,6 +211,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 **Healthcheck (verificação de saúde)** — verificação periódica que confirma se um serviço está mesmo a funcionar, não só se o processo existe. Na Sessão 9.4, um `curl` à porta 80 à espera do `302` do DVWA; se falhar, regista e tenta recuperar. (Entrada #124) É um controlo **detetivo** (dá conta da falha) e, com o reinício automático, **corretivo** (repõe o serviço) — não preventivo: não impede a falha. Ver *Tipos de controlo*.
 
 **HIDS (Host-based Intrusion Detection System)** — sistema de deteção de intrusões baseado no próprio host (ao contrário de um IDS de rede, que só vê tráfego), a analisar logs, ficheiros e eventos localmente em cada máquina. No lab, é o papel que o Wazuh desempenha, complementando exatamente a limitação identificada com o Suricata na Entrada #77: um IDS de rede não vê tráfego lateral entre máquinas da mesma sub-rede, mas um HIDS instalado em cada máquina sim.
+
+**Histórico de configuração (OPNsense)** — registo, em *System → Configuration → History*, de cada gravação da configuração da firewall: data, autor (utilizador e endereço de origem) e o que mudou. No lab, registou uma gravação das definições do agente Wazuh (`/api/wazuhagent/settings/set`) a 25/11, atribuída a `root` a partir de `192.168.50.51`; não mostra quando o plugin foi instalado ou configurado pela primeira vez, nem por que interface entrou o pedido. Mostrou também que a alteração de 05/12 era automática (`(system)`, migração no arranque). É a prova que resta quando ninguém se lembra de uma alteração. (Entrada #159)
 
 **HSTS (*HTTP Strict Transport Security*)** — instrução que um site dá ao browser para usar sempre HTTPS e não deixar ignorar erros de certificado. Com um certificado que o browser não reconhece, pode impedir o acesso. Mantido desligado na Web GUI do OPNsense. (#156)
 
@@ -294,6 +306,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 
 **OWASP Top 10** — lista de referência das 10 categorias de vulnerabilidades mais críticas em aplicações web, mantida pela organização OWASP.
 
+**Pacote retido (hold, apt)** — pacote marcado para o `apt` não o atualizar (`apt-mark hold`). Antes de uma atualização, verifica-se com `apt-mark showhold`, porque um pacote retido pode impedir ou complicar a instalação da versão nova. No lab, não havia nenhum. (Entrada #159)
+
 **PASS / FAIL / UNKNOWN** — os três estados de resultado de uma verificação do script de auditoria: **PASS** — o controlo foi testado pelo comportamento e cumpriu; **FAIL** — foi testado e não cumpriu; **UNKNOWN** — não foi possível testar, ou o resultado é inconclusivo. Regra: ausência de prova não é falha — um UNKNOWN nunca conta como PASS nem passa automaticamente a FAIL. (#152, #153)
 
 **Pass-the-Hash** — técnica de movimento lateral que usa o hash de uma password (capturado ou extraído de uma máquina comprometida) para autenticar noutra máquina via NTLM, sem nunca precisar de saber a password em texto — o protocolo aceita o hash como prova de identidade da mesma forma que aceitaria a password real. Defesa principal: Credential Guard, desativar NTLM a favor de Kerberos onde possível, e nunca reutilizar a mesma conta de administrador local em várias máquinas (ver LAPS). Não executado neste lab (Fase 6.7) — decisão registada no roteiro do projeto.
@@ -386,9 +400,13 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 
 **SHA-256** — função de hash: transforma qualquer ficheiro ou texto num valor de 64 caracteres; a mínima alteração muda o valor por completo. Serve para provar integridade (o ficheiro chegou igual) e para calcular impressões digitais. Não é cifra: não se «desfaz» para obter o original. (#149, #154, #156)
 
+**Shard e réplica (estado green / yellow)** — o indexer divide cada índice em partes (*shards*); cada parte pode ter uma cópia de reserva (*réplica*) noutro servidor. *Green*: todas as partes e cópias estão no sítio. *Yellow*: os dados estão todos, mas há cópias sem onde ficar. Com a configuração de réplicas usada no lab, num servidor único, as réplicas não podem ser atribuídas a outro nó, pelo que o estado fica em *yellow*, sem perda dos dados dos shards primários. Os índices configurados sem réplicas (como os `wazuh-alerts`) ficam *green*. *Analogia:* um documento numa só pasta, porque não há segundo armário para a fotocópia. (Entrada #160)
+
 **SharpHound** — o collector oficial do BloodHound, escrito em C#/.NET, normalmente corrido a partir de uma máquina Windows dentro do domínio. No lab, preferiu-se o `bloodhound-python` (a partir do Kali) na Sessão 6.2, para não deixar artefactos numa máquina Windows monitorizada pelo Sysmon/Wazuh.
 
 **SIEM (Security Information and Event Management)** — sistema que centraliza, correlaciona e apresenta eventos de segurança vindos de várias fontes (agentes, logs, sensores), para facilitar a deteção e a resposta a incidentes. É o papel geral que o Wazuh desempenha no lab, complementando o IDS de rede (Suricata) com visibilidade dentro de cada host.
+
+**Sinal de vida (keepalive)** — mensagem curta e periódica que um agente envia ao servidor só para dizer «estou aqui». Quando deixa de chegar, o Wazuh marca o agente como *Disconnected*. Prova que o agente comunica, mas não que os eventos que ele devia recolher estão a ser recolhidos. (Entrada #159)
 
 **Sink** — no contexto de DOM XSS, o ponto onde um dado é usado de forma que pode executar código (ex.: `document.write()`, `innerHTML`), sem o tratar primeiro. Se um dado controlado pelo atacante (a source) chega a um sink sem ser escapado, o XSS acontece — inteiramente no browser, sem o servidor alguma vez ver ou processar esse dado.
 
@@ -409,6 +427,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 **Stale state** — quando um sistema guarda a mesma informação em mais do que um sítio, e nem todos são atualizados ao mesmo tempo, causando comportamento inconsistente.
 
 **Sticky bit** — permissão especial de uma pasta: só o dono de um ficheiro (ou o root) o pode apagar ou mudar de nome, mesmo que todos possam escrever na pasta (é o caso da `/tmp`). Sem ela, numa pasta onde todos escrevem, qualquer utilizador apaga os ficheiros dos outros. (#140)
+
+**Suporte comunitário (tier 3, OPNsense)** — nível de suporte dos plugins mantidos pela comunidade, com pouco ou nenhum envolvimento da equipa principal do OPNsense; o plugin do agente Wazuh é deste nível. Pesa na decisão de pôr software extra numa firewall. (Entrada #159)
 
 **Suricata** — IDS/IPS open-source que inspeciona o tráfego de rede com regras e gera alertas. No lab corre no OPNsense, a escutar a LAN (`em1`). Escreve os eventos em `eve.json` (só alertas e eventos) e as estatísticas do motor em `stats.log`. Lição da Fase 7: a interface web pode dizer "running" com o processo morto, por isso confirma-se na shell (`pgrep -fl suricata`), como na auditoria da Entrada #115.
 

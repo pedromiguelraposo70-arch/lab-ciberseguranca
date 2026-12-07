@@ -10528,6 +10528,181 @@ Dashboard do Wazuh → Indexer management → Index Management → Indexes, filt
 
 ---
 
+## Entrada #159 — Sessão de 05/12/2026: bloco 10.4 — preparação da atualização do Wazuh, um agente Wazuh esquecido no OPNsense e o Suricata que não vê ataques web
+
+**Data:** 2026-12-05.
+
+**Fase:** 10, bloco 10.4 (Suricata → Wazuh e deteção de silêncio). Progresso do 10.4: de ≈15% para ≈36% (contagem por passos concluídos, revista a 06/12).
+
+**Máquinas usadas:** OPNsense, Wazuh, Windows 11 (posto de gestão), Kali Linux (DMZ, `192.168.50.10`) e Servidor Vulnerável (`192.168.10.101`). Antes de as ligar, o VMware não abria: o anfitrião tinha arrancado no kernel 6.8.0-151, sem os módulos `vmmon`/`vmnet`; foram compilados com `sudo vmware-modconfig --console --install-all` (índice dos módulos já com permissões 644).
+
+**Convenção:** a mesma da #155 a #158.
+
+**Capacidade (R5):**
+
+| Partição | Início (09:46) | Fim (12:14) |
+|---|---|---|
+| `/` | 86,59% (ação) | 86,95% |
+| `/home` | 84,93% (aviso) | 84,31% |
+| `/mnt/VMs` | 91,79% (acima de 90%; R4 por cumprir) | 91,79% |
+
+Revisão da `/` (nível de ação): ficheiros apagados ainda abertos = 53 MiB (excluídos como causa); referência por pasta registada (`du -xm`: total 39 035 MiB). [LIMITAÇÃO] A causa da subida desde 02/12 (+≈1,4 GiB) não ficou demonstrada. Sem remoções.
+
+**Objetivo:** avançar no 10.4 sem aumentar a ocupação da `/mnt/VMs` até 11/12 (saída das VMs da UC).
+
+---
+
+### 1. Capacidade: esperar por 11/12 [DECISÃO]
+
+A 02/12 tinha sido aprovada uma contingência (apagar ISOs, mudar a VM Ubuntu para a `/home`) para aplicar antes da próxima sessão da UC. Com a saída das VMs da UC a 11/12 e a pasta do curso (≈57 GiB, `/home`) a sair também, o Pedro escolheu **esperar por 11/12**, com contenção na `/mnt/VMs`: `df` antes e depois de cada sessão com VMs dessa partição, paragem aos 95% e nenhum snapshot. A decisão de 02/12 fica substituída, sem apagar o histórico.
+
+### 2. Preparação da atualização do Wazuh (marco 2)
+
+- **Sequência** escrita a partir do guia oficial «Wazuh central components» (4.14) para a instalação all-in-one: preparação → indexer → manager e Filebeat → dashboard. Revista em cowork (7 pontos) e aprovada. Os comandos APT foram confirmados no separador APT da página oficial. [DECISÃO] Versão fixada (`=4.14.11-1`), ao contrário do guia, para instalar exatamente a versão planeada e coerente com o template da v4.14.11.
+- **Verificações prévias (Fase 0, só leitura):** nenhum pacote retido; módulo `wazuh` do Filebeat presente; JVM do indexer com 1 GiB; repositório `4.x` ativo e assinado; 4.14.11-1 disponível; disco da VM a 52%.
+
+### 3. Achado: um agente Wazuh ativo no OPNsense, configurado para o Wazuh da UC [FACTO]
+
+Na Web GUI do OPNsense 25.1.12 (só observação, impressão digital do certificado conferida):
+- O IDS deteta mas não bloqueia (IPS desligado), escuta a LAN, e as saídas por syslog estão desligadas.
+- O plugin **Wazuh Agent** está instalado e ativo, com destino **`192.168.50.30`** (o Wazuh da UC), recolhendo `audit`, `filterlog`, `openvpn` e os eventos do IDS. O registo do agente (versão **4.12.0**) mostra tentativas falhadas de ligação e de registo desde, pelo menos, 30/11.
+- O histórico da configuração regista uma gravação das definições do agente (`/api/wazuhagent/settings/set`) a **25/11, 17:52 UTC**, atribuída a `root@192.168.50.51`. É a última gravação antes de 05/12: não mostra quando o plugin foi instalado ou configurado pela primeira vez. A alteração das 10:43 de 05/12 foi automática (`(system)`, migração do plugin no arranque).
+- O Pedro não sabe a origem desta configuração. [RELATADO] O `192.168.50.51` era a `vuln-srv-01` (UC, DMZ). [POR VERIFICAR] A interface por onde entrou o pedido de gestão (a gestão devia ser só pela LAN) e a identidade da máquina nessa data.
+
+[FACTO] A firewall do lab, um ativo partilhado, passou a tentar enviar registos para fora do lab, e a alteração não tem registo no lab. [DEDUÇÃO, condicionada] O destino (o Wazuh da UC) e a data (25/11, dia de trabalho na UC) sugerem que a alteração foi feita no âmbito da UC; a origem e a finalidade não estão demonstradas. Fica na lista de reposição depois de 11/12.
+
+### 4. Marco 3: por onde ligar o Suricata ao Wazuh [DECISÃO]
+
+- O Wazuh do lab já traz o descodificador JSON e as regras do Suricata: falta apenas fazer chegar os eventos.
+- Vias comparadas: **A**, reaproveitar o agente do OPNsense, mudando o destino para `192.168.10.30`; **B**, syslog do OPNsense (sem cifra nem autenticação habituais).
+- Escolhida a **via A condicionada**, a aplicar só depois de 11/12 e da atualização, com três condições: versão do agente ≤ manager (cumprida por antecipação: 4.12.0); plugin disponível e mantido (a documentação do OPNsense classifica-o como suporte comunitário limitado, *tier 3*); alerta do Suricata recolhido, descodificado e associado a uma regra, visível nas três camadas (arquivo → índice → Dashboard). Se as duas primeiras falharem, passa-se à via B.
+
+### 5. Marco 6: desenho da deteção de silêncio [DECISÃO]
+
+- **Duas camadas:** sinal de vida do agente (perda de ligação) e **canário Suricata**, um estímulo de rede controlado e periódico, detetado pelo próprio sensor e com marca própria (falha da cadeia com o agente vivo). Um registo injetado diretamente no Wazuh contornaria o Suricata e não serviria.
+- **Parâmetros de laboratório:** canário de 5 em 5 minutos, aviso aos 15 sem receção (referência organizacional: 60/120). Estado manual «operacional»/«manutenção», definido fora do equipamento.
+- **Onde corre:** [FACTO] o anfitrião não tem caminho para a rede do lab (a VM do Wazuh está num *LAN segment*; a `vmnet3` do anfitrião repete a numeração 192.168.10.0/24, mas é outra rede). Escolhido: verificador principal dentro do Wazuh e verificação mínima no anfitrião (`vmrun list`). [LIMITAÇÃO] Independência parcial: uma avaria interna do Wazuh, com a VM ligada, depende do próprio Wazuh para avisar.
+- Montagem e teste depois da integração.
+
+### 6. Marco 8 (parte «antes»): o Suricata não deteta ataques web [FACTO]
+
+- Só dois conjuntos de regras ativos, ambos de 25/08/2026: `emerging-attack_response` e `emerging-scan`. Os conjuntos web e SQL não estão instalados.
+- Previsão do Pedro antes do teste: sem alerta.
+- Três pedidos com padrões genéricos, da Kali para o servidor (sem sessão no DVWA, não executados na base de dados): injeção de SQL e XSS (resposta `302`) e travessia de diretórios (resposta `400`, recusada pelo próprio Apache).
+- **Controlo positivo:** `nmap -sV -p 80` gerou 4 alertas «ET SCAN Possible Nmap User-Agent Observed» (SID 2024364). O sensor está vivo.
+- **Resultado:** nenhum alerta para os três padrões web.
+- [DEDUÇÃO] A conclusão vale para os três padrões testados e para a cobertura de regras ativa: sem os conjuntos web e SQL, é provável que pedidos semelhantes também não gerem alerta no Suricata. Não demonstra que qualquer ataque à aplicação passe despercebido.
+- [POR VERIFICAR] O Wazuh não foi consultado nesta sessão: o agente do Servidor Vulnerável pode ter recolhido os registos do Apache, para os quais o Wazuh tem regras de ataques web. A evidência anterior (mapa MITRE, linha 1, citada no risco #10) indica que a injeção de SQL não é visível no Wazuh; não foi reverificada.
+- O gatilho do risco #10 exige que o Suricata **detete**; como não detetou, não há reclassificação. O teste repete-se com os conjuntos web ativos, depois de 11/12.
+
+### 7. Limitações
+
+- Regras do Suricata com mais de 3 meses; OPNsense 25.1, várias versões atrás da atual.
+- Os três padrões web são genéricos e não esgotam os ataques à aplicação.
+- O desenho do silêncio e a via A ainda não foram montados nem testados.
+
+---
+
+**Lab vs. organização real:**
+
+| Dimensão | No lab | Numa organização | Porque é diferente |
+|---|---|---|---|
+| Alterações a ativos partilhados | Configuração gravada na firewall do lab, com destino ao Wazuh da UC e sem registo no lab, descoberta pelo histórico do OPNsense | Gestão de alterações com pedido, aprovação e registo antes da alteração | No lab, o mesmo equipamento serve dois trabalhos sem processo formal; o histórico de configuração foi a única prova |
+| Cobertura do IDS | Só regras de varrimento e de resposta ativas | Conjuntos de regras escolhidos pelo perfil de ameaça e atualizados automaticamente | Um IDS sem regras web dá uma falsa sensação de proteção à aplicação |
+| Monitorizar a monitorização | Canário e verificador desenhados, com independência parcial | Monitorização da própria cadeia de deteção, fora do SIEM | No lab, o isolamento da rede impede o anfitrião de vigiar o SIEM diretamente |
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.8.16 (atividades de monitorização), A.8.15 (registo de eventos), A.8.32 (gestão de alterações) e A.8.9 (gestão de configuração); risco #10.
+
+**English summary:** Session of 2026-12-05 on block 10.4. Disk capacity was reviewed and the earlier contingency replaced: the lab waits for the course VMs to leave on 12-11, under containment. The Wazuh 4.14.7 → 4.14.11 upgrade sequence was written from the official guide, reviewed and approved, and the read-only pre-checks passed. On the OPNsense firewall, a Wazuh agent plugin was found active and pointed at the course's Wazuh server, configured on 11-25 from another network without any lab record. The Suricata → Wazuh path will reuse that agent (redirected to the lab's Wazuh) under three written conditions, after the upgrade. A two-layer silence detection was designed (agent heartbeat plus a periodic Suricata canary), with partial independence because the host has no route into the lab network. Finally, Suricata raised no alert for three generic test requests (SQL injection, XSS, path traversal), consistent with no web rulesets being installed; an nmap scan proved the sensor was alive. The conclusion is limited to the patterns tested, and Wazuh was not checked in this session. Risk #10 is not reclassified until the web rulesets are enabled and the test is repeated.
+
+---
+
+## Entrada #160 — Sessões de 06 e 07/12/2026: atualização do Wazuh travada pelo limite de espaço, revertida, e o snapshot removido
+
+**Data:** 2026-12-06 e 2026-12-07.
+
+**Fase:** 10, bloco 10.4, marco 2 (atualização do Wazuh 4.14.7 → 4.14.11). Progresso do 10.4: ≈36% (a atualização foi revertida; as tarefas de fecho não contam).
+
+**Máquinas usadas:** Wazuh, Windows 11 (posto de gestão, SSH) e OPNsense (acesso à internet do Wazuh).
+
+**Convenção:** a mesma da #155 a #159.
+
+**Capacidade (R5):**
+
+| Momento | `/` | `/home` (livre) | `/mnt/VMs` |
+|---|---|---|---|
+| 05/12, 20:55 | 87,09% | 84,32% (62,7 GiB) | 91,79% |
+| 06/12, 19:16 (início) | 85,26% | 84,34% (62,6 GiB) | 91,79% |
+| 06/12, 21:10 (fim da Fase 3) | — | **90,66% (37,4 GiB)** | — |
+| 06/12, 21:41 (depois da reversão) | — | 84,32% (62,7 GiB) | — |
+| 07/12, 11:00 (depois da remoção do snapshot) | — | 84,48% (62,0 GiB) | — |
+
+**Objetivo:** atualizar o Wazuh pela sequência aprovada na #159, com snapshot da VM e regra de recuperação.
+
+---
+
+### 1. Antes de começar: revisão da N9 [DECISÃO]
+
+O snapshot e a atualização iam fazer a `/home` passar os 85%, o que obriga a rever a exceção do risco #8 (N9). Pelas quatro perguntas, o Pedro decidiu manter a exceção, Alto (2×3), com três condições: (a) snapshot removido depois da validação, com a R3; (b) **parar a operação antes de a `/home` descer aos 40 GiB livres** (mínimo da R4), com `df` depois do snapshot e no fim de cada fase; (c) a R6 continua por executar. A condição (b) foi corrigida em cowork: a proposta inicial (parar aos 90%) coincidia com o mínimo da R4 e chegaria tarde demais.
+
+### 2. Execução [FACTO]
+
+- **Fase 1:** sem objetos próprios do lab no Dashboard; cópia das configurações em `/root` (408 056 bytes); estado de referência registado (serviços, agentes, saúde do indexer *yellow* com 212 shards ativos e 9 por atribuir, versões, 52 índices de alertas e política de retenção); snapshot `2026-12-06_antes-update-wazuh` com a VM desligada, provado no Snapshot Manager.
+- **Autenticação:** a password do utilizador `admin` do indexer deu `Unauthorized` de forma intermitente, mesmo colada e depois de ter funcionado minutos antes; causa não identificada. Os comandos passaram a usar o **certificado de administrador** do indexer (testado primeiro só em leitura). [LIMITAÇÃO] Este certificado dá poderes totais sobre o indexer: usado só nesta operação.
+- **Fase 2 (indexer):** concluída. Indexer 4.14.11 a correr (OpenSearch 2.19.7), configuração de segurança recarregada, saúde igual à referência e nenhum plugin desatualizado.
+- **Fase 3 (manager e Filebeat):** concluída. Manager 4.14.11, módulo e template novos, e o Filebeat ligado ao indexer por TLS 1.3 com verificação do certificado.
+
+### 3. A paragem [FACTO]
+
+No `df` do fim da Fase 3, a `/home` estava a **90,66%, com 37,4 GiB livres**: abaixo do limite de 40 GiB. A operação parou antes da Fase 4 (dashboard).
+
+- O diferencial do snapshot (`Wazuh-000001.vmdk`) tinha **27,1 GB**, contra uma estimativa de 1 a 4 GiB, e cresceu sobretudo entre as 20:52 e as 21:10.
+- [DEDUÇÃO, não demonstrada] A causa mais provável é a reescrita de dados dos índices pelo indexer ao arrancar na versão nova. Sabe-se o que cresceu e quanto, não porquê.
+
+**[DECISÃO]** Reverter para o snapshot. Recuperar margem e voltar a uma situação controlada pesou mais do que preservar uma atualização não validada. Rejeitadas: manter a VM desligada (a `/home` ficaria dias abaixo do mínimo da R4, com outras VMs a escrever) e libertar espaço para continuar (exigiria rever a regra de paragem, e a margem ficaria em ≈7,8 GiB).
+
+### 4. Reversão e um erro do assistente [FACTO]
+
+- A reversão apagou o diferencial de 27,1 GB, mas a `/home` ficou em 91,16%, porque o espaço não foi devolvido.
+- `lsof +L1` mostrou 27 969 MiB num ficheiro apagado mas ainda aberto pelo **`virtiofsd`**, o serviço da aplicação Claude que partilha pastas do computador com o ambiente do assistente.
+- Causa: o assistente abriu a pasta da VM por essa ligação para medir o diferencial, e o serviço manteve o ficheiro aberto depois de o VMware o apagar. Fechar e reabrir a aplicação devolveu o espaço (84,32%).
+- **Lição:** não se abrem pastas de VMs pela ligação do assistente durante operações com snapshots; essas medições fazem-se no terminal do anfitrião. A ferramenta de observação não pode interferir com o que observa.
+
+### 5. Verificação e remoção do snapshot [FACTO]
+
+- **Estado depois da reversão:** versões 4.14.7, quatro serviços ativos, agentes iguais à referência, 52 índices de alertas (de 09/09 a 07/12, todos *green*) e a política presente. Os 10 shards por atribuir (eram 9) são todos réplicas de índices internos do motor de retenção; o novo é o histórico de 07/12. Não há perda de dados.
+- [LIMITAÇÃO] O Dashboard não foi aberto no browser depois da reversão (serviço ativo).
+- **Ficou exposto:** a VM ficou ligada durante a noite por cima do snapshot, e o diferencial voltou a crescer (1,09 GB às 10:09).
+- **R3 (sete verificações, no terminal do anfitrião, VM desligada):** um snapshot no `.vmsd` e no inventário; discos presentes; cadeia coerente (o diferencial aponta para o CID do disco-base, e o disco-base é a raiz); VM desligada; espaço suficiente para a consolidação. A sétima ficou como [LIMITAÇÃO]: sem snapshot e sem a R6, uma falha na consolidação obrigaria a reconstruir a VM.
+- **Remoção:** resta só `Wazuh.vmdk`. A VM arranca com os quatro serviços ativos (o indexer leva cerca de 1 minuto).
+
+### 6. Reavaliação dos riscos #8 e #9 (gatilho dos 90%) [DECISÃO]
+
+- **#9 (capacidade):** mantém Alto (3×2), com P3 e I2. Quem travou a operação foi a condição de paragem por espaço livre (≥ 40 GiB, mínimo da R4, condição (b) da revisão da N9); a R5 e a N9 desencadearam a reavaliação. O mecanismo de paragem funcionou: a operação foi interrompida logo que a medição revelou a violação, antes da Fase 4. Mas **não impediu que o limite fosse ultrapassado**: a medição só existia no fim de cada fase, e o limite foi cruzado entre duas medições (20:52, 60,3 GiB; 21:10, 37,4 GiB). A estimativa de espaço também falhou. Travar não reduz a probabilidade: a ultrapassagem voltou a acontecer.
+- **#8 (cópias):** mantém Alto (2×3) e a exceção. A consolidação correu bem, mas não elimina a ausência de cópia independente. A sétima verificação da R3 evidenciou a falta da R6 numa operação real.
+
+### 7. Para a repetição (depois de 11/12)
+
+- Estimar o diferencial pelo volume dos índices e não pelo tamanho dos pacotes. Os ≈27 GB de 06/12 são uma referência de planeamento, não uma garantia.
+- R4 da operação ≥ diferencial previsto + margem, com a pasta do curso já fora da `/home`.
+- Medir com uma frequência adequada à velocidade a que o disco pode encher (dentro das fases com escrita intensa, não só no fim), e desligar a VM se a sessão parar com o snapshot ainda presente.
+
+---
+
+**Lab vs. organização real:**
+
+| Dimensão | No lab | Numa organização | Porque é diferente |
+|---|---|---|---|
+| Ponto de recuperação | Snapshot no mesmo disco, com consumo subestimado | Cópia de segurança noutro sistema e janela de manutenção com capacidade reservada | No lab, o snapshot é o único recurso; a falta de margem pôs em causa a própria recuperação |
+| Critério de paragem | Limite de espaço livre escrito antes; a operação parou quando a medição revelou a violação, mas o limite foi ultrapassado entre medições | *Go/no-go* da janela de alteração, com critérios de abortar aprovados e monitorização contínua da capacidade | O lab aplicou um critério escrito e parou; faltou medir com frequência suficiente para prevenir, e não só para detetar |
+| Ferramentas de apoio | O assistente prendeu 27 GB ao observar a pasta da VM | Ferramentas de monitorização com permissões mínimas e sem acesso direto a discos de VMs | Observar não pode alterar o sistema observado |
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.8.32 (gestão de alterações), A.8.13 (cópias de segurança), A.8.6 (gestão da capacidade) e A.8.8 (gestão de vulnerabilidades técnicas, pela atualização); riscos #8 e #9.
+
+**English summary:** On 2026-12-06 the Wazuh upgrade to 4.14.11 ran through the indexer and the manager, using the indexer admin certificate after the admin password failed intermittently. The written stop rule (keep at least 40 GiB free on `/home`) then fired, although only after the limit had already been crossed between two end-of-phase measurements: the VM snapshot's delta disk had grown to 27.1 GB against a 1–4 GiB estimate. The upgrade was reverted to the snapshot. The freed space only came back after the assistant's own folder-sharing service released a deleted file it was still holding, a lesson that observation tools must not touch VM folders during snapshot operations. On 2026-12-07 the pre-upgrade state was verified, the snapshot was removed after the seven documented checks (R3), and the VM booted cleanly. Risks #8 and #9 stay High. The upgrade will be repeated after 12-11 with a space reserve sized from this run.
+
+---
+
 ## Screenshots 
 ### 2026-09-23
 
