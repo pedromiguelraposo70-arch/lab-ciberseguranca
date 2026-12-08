@@ -10703,6 +10703,57 @@ No `df` do fim da Fase 3, a `/home` estava a **90,66%, com 37,4 GiB livres**: ab
 
 ---
 
+## Entrada #161 — Sessão de 08/12/2026: três verificações em aberto fechadas — nenhum alerta do Wazuh com o endereço dos testes web, o «bilhete» do VMware funciona, e o agente desliga-se ao fim de 15 minutos
+
+**Data:** 2026-12-08.
+
+**Fase:** 10, bloco 10.4. Fecha três pontos [POR VERIFICAR] das #159 e #160. Não altera o progresso do 10.4 (≈36%).
+
+**Máquinas usadas:** OPNsense (só para o Windows 11 ter endereço), Wazuh e Windows 11 (SSH). Tudo só em leitura, exceto uma variável de teste em memória (ponto 2).
+
+**Convenção:** a mesma da #155 a #160.
+
+**Capacidade (R5):** `/` 85,83%; `/home` 84,55% (61,8 GiB livres); `/mnt/VMs` 92,16% (17,4 GiB livres), igual no início (16:35) e no fim (17:07), com o OPNsense ligado. Contenção cumprida. As VMs da UC saem a 09/12 ou, o mais tardar, a 10/12.
+
+---
+
+### 1. O Wazuh nos testes web de 05/12 [FACTO]
+
+- No ficheiro de alertas de 05/12 (`ossec-alerts-05.json.gz`), **nenhum alerta contém o endereço `192.168.50.10`** (a Kali, origem dos três pedidos de teste da #159). A pesquisa foi por esse texto, e o ficheiro só guarda alertas, não todos os eventos recebidos.
+- **Controlo:** o agente do Servidor Vulnerável produziu 5 alertas entre as 12:00 e as 12:59 (3 de leitura do `/etc/shadow` pelas regras próprias de auditd, 1 do systemd e 1 de arranque do agente). Horas (UTC): arranque do agente às 12:03:13; auditd às 12:03:19–12:03:21; systemd às 12:22:00. Os pedidos foram às 12:06–12:07. [DEDUÇÃO] O agente comunicou antes e depois da janela dos testes; uma desligação pelo meio é improvável, mas não está excluída (enquadramento, não prova contínua).
+- A configuração central dos agentes (`shared/default/agent.conf`) não pede a leitura de registos web.
+- **Resultado:** o Suricata não gerou alertas para os três padrões, e o ficheiro de alertas do Wazuh não contém nenhum alerta com o endereço da Kali. É consistente com a evidência anterior (mapa MITRE, linha 1), mas não é uma prova absoluta de que não houve nenhum evento relacionado.
+- [DEDUÇÃO] O mais provável é que os registos do Apache do DVWA não sejam recolhidos: o servidor anuncia Apache/2.4.25 (Debian) numa VM Ubuntu, o que sugere um contentor, com os registos lá dentro.
+- [LIMITAÇÃO] A configuração local do agente do Servidor Vulnerável não foi vista; fica provado o «não houve alerta», não a causa exata.
+
+### 2. O «bilhete» do VMware (guestinfo) [FACTO]
+
+- A VM do Wazuh tem o `open-vm-tools` instalado (13.0.10).
+- O anfitrião escreveu uma variável de teste (`vmrun writeVariable … guestVar lab_estado teste`), e a VM leu-a (`vmware-rpctool "info-get guestinfo.lab_estado"` → `teste`). Antes, a resposta era «No value found».
+- A variável vive só na memória da VM em execução: não altera ficheiros nem configuração.
+- **Resultado:** a passagem do estado «operacional»/«manutenção» do anfitrião para a VM, prevista no desenho da deteção de silêncio (#159), é praticável sem rede nem credenciais.
+
+### 3. O sinal de vida do agente [FACTO]
+
+- A regra **504** («Wazuh agent disconnected.», nível 3) está em `0015-ossec_rules.xml` e associada à técnica MITRE ATT&CK **T1562.001** (*Impair Defenses: Disable or Modify Tools*).
+- No `ossec.conf` do lab: `agents_disconnection_time` = **15m**; `agents_disconnection_alert_time` = 0 ([POR VERIFICAR] o significado exato do 0).
+- [DEDUÇÃO] A camada 1 da deteção de silêncio dá conta da falha ao fim de 15 minutos, a mesma janela escolhida para o canário: as duas camadas ficam alinhadas e o teste de corte cabe numa sessão.
+
+---
+
+**Lab vs. organização real:**
+
+| Dimensão | No lab | Numa organização | Porque é diferente |
+|---|---|---|---|
+| Registos da aplicação web | Aparentemente não recolhidos (contentor) | Registos de acesso e de erro da aplicação enviados ao SIEM, incluindo os de contentores | Sem esses registos, o SIEM não vê ataques à aplicação, mesmo com regras para eles |
+| Agente que se cala | Regra 504 ao fim de 15 minutos | Alerta tratado como possível sinal de intrusão (MITRE T1562.001), com resposta definida | Um atacante desliga as defesas antes de agir: o silêncio é um indicador, não só uma avaria |
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.8.15 (registo de eventos) e A.8.16 (atividades de monitorização); risco #10.
+
+**English summary:** Three open checks from Entries #159 and #160 were closed, read-only. No Wazuh alert of 2026-12-05 contains the attacker's IP address, although the vulnerable server's agent produced five other alerts in the same hour (it started at 12:03 and communicated again at 12:22, bracketing the 12:06–12:07 tests); the web server's access logs are most likely not collected, since the server appears to run in a container. This is consistent with earlier evidence, but not absolute proof that no related event was recorded. The VMware guestinfo channel was tested in both directions, so the host can pass a "maintenance/operational" flag to the Wazuh VM without network access or credentials, as the silence-detection design needs. Wazuh marks an agent disconnected after 15 minutes (rule 504, MITRE T1562.001), matching the 15-minute canary window.
+
+---
+
 ## Screenshots 
 ### 2026-09-23
 
