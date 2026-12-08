@@ -10754,6 +10754,84 @@ No `df` do fim da Fase 3, a `/home` estava a **90,66%, com 37,4 GiB livres**: ab
 
 ---
 
+## Entrada #162 — Sessão de 08/12/2026 (fim de tarde): a página de gestão e o SSH da firewall estavam ao alcance da DMZ
+
+**Data:** 2026-12-08.
+
+**Fase:** 10, bloco 10.4 — investigação de um ponto em aberto da #159 (interface por onde entrou a gravação de 25/11 vinda de `192.168.50.51`). Não altera o progresso do 10.4 (≈36%).
+
+**Máquinas usadas:** OPNsense e Windows 11 (página de gestão aberta no browser do Windows 11, na LAN). **Só leitura**: por regra desta tarefa, nada foi alterado nem corrigido durante a investigação.
+
+**Convenção:** a mesma da #155 a #161.
+
+**Capacidade (R5):** `/mnt/VMs` 92,16% (17,4 GiB livres), igual antes e depois (17:07 e 17:58). Contenção cumprida.
+
+---
+
+### 1. As regras da DMZ (OPT1) [FACTO]
+
+Duas regras de passagem:
+
+| # | Origem | Destino | Descrição |
+|---|---|---|---|
+| 1 | `192.168.50.10/32` (Kali) | `192.168.10.101/32` (Servidor Vulnerável) | «9.7 - Kali (DMZ) -> Servidor Vulneravel (menor privilegio)» |
+| 2 | OPT1 net (toda a DMZ) | ! LAN net (tudo menos a LAN), qualquer protocolo e porta | «UC1486 - DMZ para internet (exceto LAN)» |
+
+- A regra 2 é da UC. [POR VERIFICAR] A data em que foi criada.
+- [DEDUÇÃO] Pela definição do destino, «tudo menos a LAN» abrange os endereços da própria firewall fora da LAN (na DMZ e na WAN) e a internet, incluindo para a Kali — o que contraria a contenção decidida na #128. Se o tráfego passa **de facto** depende da avaliação completa das regras: as 19 regras geradas automaticamente não foram vistas. A prova do acesso à gestão está na secção 3.
+
+### 2. Onde a gestão e o SSH estão à escuta [FACTO]
+
+*System → Settings → Administration*:
+- **Web GUI:** HTTPS na porta 443; *Listen Interfaces* = **All**; o registo das entradas bem-sucedidas está ligado.
+- **SSH:** ligado, porta 22; *Listen Interfaces* = **All**; **root login** e **password login** permitidos.
+
+[DEDUÇÃO] Com a regra 2, uma máquina da DMZ pode chegar ao endereço da firewall na DMZ, nas portas 443 (gestão) e 22 (SSH, com `root` por password). Para a gestão há prova (secção 3); para o SSH, só a configuração — [POR VERIFICAR] sem teste de ligação a partir da DMZ.
+
+### 3. A prova de 25/11 [FACTO]
+
+*System → Log Files → Audit*:
+- **2026-11-25T14:48:28** — «/index.php: Web GUI authentication error for 'root' from 192.168.50.51».
+- A falha das 14:48 demonstra que o pedido **chegou à página de autenticação** da gestão a partir de um endereço da DMZ.
+- O histórico da configuração (#159) regista, às 17:52:41, uma gravação atribuída a `root@192.168.50.51`, feita pela **API web** de gestão (`/api/wazuhagent/settings/set`), servida pelo mesmo serviço da página de gestão (porta 443). O registo não identifica o mecanismo: sessão no browser ou chave de API.
+- Fica demonstrado que **o serviço web de gestão foi alcançado e usado com privilégios de `root` a partir de um endereço da DMZ** a 25/11. Não fica demonstrado que a autenticação bem-sucedida tenha sido feita pela página de entrada no browser.
+- [DEDUÇÃO] O pedido entrou pela interface da DMZ, permitido pela regra 2 e pela gestão à escuta em todas as interfaces. [RELATADO] `192.168.50.51` era a `vuln-srv-01` (UC).
+- [LIMITAÇÃO] A entrada bem-sucedida não foi localizada no registo (o filtro informativo não reduziu a lista). Não muda a conclusão.
+- O registo mostra ainda falhas de entrada do `root` e do `pedro` «for login» (10/11, 12/11, 19/11, 05/12, 08/12), sem origem indicada. [POR VERIFICAR] Provavelmente enganos na consola.
+
+**Um endereço identifica uma máquina, não uma pessoa.** A intenção e a legitimidade da operação de 25/11 são uma questão distinta do que aqui se demonstra.
+
+### 4. Outra alteração temporária da UC, a 07/12 [FACTO]
+
+O histórico da configuração regista, a 07/12, uma regra criada por `root@192.168.10.10` por volta das 15:43 UTC — «LAB_TEMP_BLOCK_KALI_TO_COFFEEPORTAL_HTTP» (na LAN, bloquear TCP de `192.168.10.10` para `192.168.50.51`, porta 80, com registo) — e apagada pela mesma origem às 15:55 UTC.
+
+- [RELATADO] Trabalho da UC, temporário, com máquinas partilhadas; pode haver mais até à saída das VMs da UC.
+- [DEDUÇÃO] `192.168.10.10` é a Kali na configuração da UC (na LAN): entre 05/12 e 07/12, o adaptador da Kali voltou a essa configuração.
+
+### 5. O que fica para o bloco 1 (sem alterações agora)
+
+- Retirar a regra «UC1486».
+- Repor a Kali na DMZ (`192.168.50.10`).
+- Auditar o OPNsense e a Kali contra o estado documentado do lab — comparar e só depois decidir o que repor, sem presumir que todas as diferenças são erros.
+- Decidir à parte a restrição da gestão e do SSH à LAN, com salvaguarda de acesso antes de aplicar.
+- Registar as alterações temporárias da UC (25/11, 07/12 e as seguintes).
+
+---
+
+**Lab vs. organização real:**
+
+| Dimensão | No lab | Numa organização | Porque é diferente |
+|---|---|---|---|
+| Acesso à gestão da firewall | À escuta em todas as interfaces; alcançada a partir da DMZ por uma regra temporária | Habitualmente, gestão só por uma rede de administração dedicada e sem `root` por password no SSH; a autenticação multifator é uma boa prática frequente para acessos administrativos, não um requisito direto de A.8.20 ou A.8.22 | Uma DMZ existe para servidores expostos: é a primeira zona a ser comprometida |
+| Alterações temporárias | Feitas para a UC, sem registo no lab; uma retirada no próprio dia, outras ainda ativas | Pedido de alteração com prazo e reversão verificada | Uma regra «temporária» esquecida torna-se permanente |
+| Investigação | Três fontes cruzadas (notas, auditoria, histórico) | Correlação no SIEM e retenção de registos definida | No lab, os registos locais do OPNsense chegaram; numa organização, estariam centralizados |
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.8.20 (segurança das redes), A.8.22 (segregação de redes), A.8.2 (direitos de acesso privilegiado), A.8.32 (gestão de alterações) e A.8.15 (registo de eventos).
+
+**English summary:** A read-only investigation of the lab firewall (OPNsense) on 2026-12-08. A course-related rule on the DMZ interface allowed traffic to everything except the LAN, which includes the firewall's own DMZ address; the management web page and SSH (with root password login) listened on all interfaces; effective reachability also depends on automatic rules that were not inspected. The audit log shows a failed root login to the management page from a DMZ address on 2026-11-25, and the configuration history shows a change saved through the management web API, as root, from the same address hours later; the management web service was therefore reached and used from the DMZ (whether by a browser session or an API key is not recorded); SSH reachability from the DMZ was not tested. Another temporary course rule was created and removed on 2026-12-07. Nothing was changed; restoring the rules, moving Kali back to the DMZ, auditing the firewall and restricting management to the LAN are planned once the course VMs are removed.
+
+---
+
 ## Screenshots 
 ### 2026-09-23
 
