@@ -10737,7 +10737,7 @@ No `df` do fim da Fase 3, a `/home` estava a **90,66%, com 37,4 GiB livres**: ab
 
 - A regra **504** («Wazuh agent disconnected.», nível 3) está em `0015-ossec_rules.xml` e associada à técnica MITRE ATT&CK **T1562.001** (*Impair Defenses: Disable or Modify Tools*).
 - No `ossec.conf` do lab: `agents_disconnection_time` = **15m**; `agents_disconnection_alert_time` = 0 ([POR VERIFICAR] o significado exato do 0).
-- [DEDUÇÃO] A camada 1 da deteção de silêncio dá conta da falha ao fim de 15 minutos, a mesma janela escolhida para o canário: as duas camadas ficam alinhadas e o teste de corte cabe numa sessão.
+- [DEDUÇÃO] Os 15 minutos são o limiar configurado, não o instante do alerta: o alerta aparece depois desse limiar, num momento que depende da verificação periódica do manager [POR VERIFICAR]. A camada 1 fica próxima da janela escolhida para o canário (15 minutos), e o teste de corte deve caber numa sessão.
 
 ---
 
@@ -10750,7 +10750,7 @@ No `df` do fim da Fase 3, a `/home` estava a **90,66%, com 37,4 GiB livres**: ab
 
 **Domínios relacionados:** ISO/IEC 27001:2022 A.8.15 (registo de eventos) e A.8.16 (atividades de monitorização); risco #10.
 
-**English summary:** Three open checks from Entries #159 and #160 were closed, read-only. No Wazuh alert of 2026-12-05 contains the attacker's IP address, although the vulnerable server's agent produced five other alerts in the same hour (it started at 12:03 and communicated again at 12:22, bracketing the 12:06–12:07 tests); the web server's access logs are most likely not collected, since the server appears to run in a container. This is consistent with earlier evidence, but not absolute proof that no related event was recorded. The VMware guestinfo channel was tested in both directions, so the host can pass a "maintenance/operational" flag to the Wazuh VM without network access or credentials, as the silence-detection design needs. Wazuh marks an agent disconnected after 15 minutes (rule 504, MITRE T1562.001), matching the 15-minute canary window.
+**English summary:** Three open checks from Entries #159 and #160 were closed, read-only. No Wazuh alert of 2026-12-05 contains the attacker's IP address, although the vulnerable server's agent produced five other alerts in the same hour (it started at 12:03 and communicated again at 12:22, bracketing the 12:06–12:07 tests); the web server's access logs are most likely not collected, since the server appears to run in a container. This is consistent with earlier evidence, but not absolute proof that no related event was recorded. The VMware guestinfo channel was tested in both directions, so the host can pass a "maintenance/operational" flag to the Wazuh VM without network access or credentials, as the silence-detection design needs. Wazuh's agent disconnection threshold is 15 minutes (rule 504, MITRE T1562.001); the alert follows that threshold rather than firing exactly at it, close to the 15-minute canary window.
 
 ---
 
