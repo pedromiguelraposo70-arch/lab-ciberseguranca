@@ -10832,6 +10832,89 @@ O histórico da configuração regista, a 07/12, uma regra criada por `root@192.
 
 ---
 
+## Entrada #163 — Sessão de 09/12/2026 (tarde): scripts da deteção de silêncio em rascunho, testados fora do laboratório
+
+**Data:** 2026-12-09.
+
+**Fase:** 10, bloco 10.4 — preparação do bloco 6 (deteção de silêncio, marcos 6 e 7), antes da integração. Não altera o progresso do 10.4 (≈36%): é trabalho de preparação, não um passo do plano concluído.
+
+**Máquinas usadas:** nenhuma VM do lab. **Sem alterações** no laboratório, nas VMs nem no espaço em disco (condição desta sessão). Os scripts foram escritos e testados no ambiente de trabalho do Claude, com simulações dos comandos do lab e um Suricata de teste — não o do OPNsense.
+
+**Convenção:** a mesma da #155 a #162.
+
+**Contexto:** as VMs da UC só saem a 10/12; sem a pen, a repetição da atualização do Wazuh (que exigia apagar as ISOs da pasta do curso) ficou de fora. Escolhida a alternativa: escrever os scripts da deteção de silêncio como rascunhos para revisão, sem os instalar.
+
+**Capacidade (R5):** não medida — sessão sem operações em disco no lab.
+
+---
+
+### 1. O que foi escrito [FACTO]
+
+Segue o desenho aprovado a 05/12 (duas camadas, estado declarado fora do equipamento, verificador no Wazuh e verificação mínima no anfitrião). Rascunhos em `claude/` (fora do repositório):
+
+| Parte | Peça | O que faz |
+|---|---|---|
+| 1 | Verificador no Wazuh (`lab-silencio.sh`) | De 5 em 5 min: lê o estado declarado (guestinfo); se operacional, verifica o agente do OPNsense (camada 1) e procura o alerta-canário dos últimos 15 min no Indexer (camada 2); escreve uma linha que o próprio Wazuh lê; regras próprias 100200–100204 dão os alertas |
+| 2 | Anfitrião (`lab-estado.sh`, `lab-vigia-anfitriao.sh`) | Declarar operacional/manutenção à mão; de 5 em 5 min, confirmar que as VMs Wazuh e OPNsense estão ligadas e passar o estado à VM do Wazuh |
+| 3 | Canário (`lab-canario.sh`, `canario.rules`) | Pacote UDP com marca única da VM do Wazuh para o OPNsense (porta 40000); regra própria do Suricata (SID 1000001, provisório) que só reconhece essa marca |
+| 4 | Critérios de teste | Quatro casos (normal, manutenção, agente indisponível, agente ativo sem canário) e quatro provas independentes (agente ativo; Suricata produz o evento; o evento chega ao Wazuh e é indexado; a ausência produz alerta de silêncio). Procedimento passo a passo adiado |
+
+### 2. Testes fora do laboratório [FACTO]
+
+- **Partes 1 e 2:** 37 de 37 — 34 casos com simulações de `vmware-rpctool`, `agent_control`, `curl`, `vmrun` e `notify-send`, mais `bash -n`/`shellcheck` nos três scripts.
+- **Parte 3:** 13 de 13 — o canário real dá 1 alerta num Suricata 7.0.3 de teste; outro conteúdo, outra porta, marca fora do início, outra versão da marca, TCP e origem fora da rede interna dão 0. No `eve.json`, o SID aparece em `alert.signature_id`.
+
+Problemas encontrados pelos testes e corrigidos antes de qualquer instalação:
+- uma VM de nome parecido ligada fazia o anfitrião dizer «OK» com a VM do lab desligada;
+- falhas de comandos (`vmrun`, consulta ao Indexer) eram apresentadas como «VM desligada» ou ficavam sem registo;
+- depois de uma perda do estado declarado, o regresso a «operacional» reutilizava a janela antiga e dava um aviso falso da camada 1;
+- um teste negativo do canário «passava» sem a captura de tráfego ter sido criada (teste inválido).
+
+### 3. Decisões [DECISÃO]
+
+- Regra nativa 504 do Wazuh: configuração preservada; o alerta dela durante a manutenção fica documentado como esperado.
+- Sem mapeamento MITRE nas regras próprias: a falta de canário pode ser falha operacional, não prova de adulteração das defesas.
+- Guestinfo no sentido inverso (o anfitrião vigiar o próprio verificador): não acrescentar.
+- Regra do canário: ficheiro de regras próprio no OPNsense, **a validar**; *User defined* por IPs e regra ET existente saem — identificam tráfego, não o canário.
+- Origem do canário: VM do Wazuh.
+- Nada de funcionalidades novas até às validações no laboratório.
+
+### 4. Correção ao desenho de 05/12 (provisória)
+
+- [RELATADO, fórum OPNsense] O separador *User defined* só aceita IPs, impressão digital SSL e ação — não aceita conteúdo nem SID próprio. O desenho dizia «regra própria (User defined)»: a regra do canário não cabe lá. [POR VERIFICAR] na 25.1.12 do lab.
+- [RELATADO, fórum OPNsense] O método conhecido para regras próprias usa um ficheiro de definição que aponta para um endereço web. [POR VERIFICAR] se a 25.1.12 aceita um ficheiro local; se não, pode ser precisa uma peça nova (servidor web no lab) — a decidir depois da leitura.
+- O desenho aprovado só se atualiza depois das validações.
+
+### 5. Limitações [LIMITAÇÃO]
+
+- As simulações provam a lógica e as mensagens, não o comportamento real dos comandos do Wazuh e do VMware.
+- Os testes do canário não provam que o OPNsense 25.1.12 carrega a regra, que o seu Suricata vê o pacote enviado para o próprio endereço, nem que o Wazuh indexa o alerta. A severidade do Suricata e o nível da regra do Wazuh são escalas diferentes: se o alerta não for indexado, a camada 2 daria avisos de silêncio falsos.
+- Se o agendador de tarefas da VM do Wazuh parar, gerador e verificador param juntos e ninguém avisa (aceite com a decisão de não acrescentar o guestinfo inverso).
+- O canário prova o seu próprio percurso, não o de todas as regras do Suricata (herdada de 05/12).
+
+### 6. O que fica pendente
+
+- 10/12, com o OPNsense ligado (só leitura, secção D da lista de auditoria): SID 1000001 na árvore de regras; mecanismo de carregamento de conjuntos de regras; campos do *User defined*.
+- Depois: ver se o Suricata do OPNsense vê o pacote (exige enviar um pacote — a aprovar na sessão); validação da regra própria (carregada, ativa, dispara, sobrevive à regeneração e ao reinício; atualização na próxima atualização planeada).
+- Bloco 4: campo do SID num alerta real, nível da regra Wazuh e indexação; regras próprias no `wazuh-logtest`.
+- Glossário depois da auditoria; procedimento de teste depois de fechado o desenho.
+
+---
+
+**Lab vs. organização real:**
+
+| Dimensão | No lab | Numa organização | Porque é diferente |
+|---|---|---|---|
+| Testar antes de instalar | Simulações dos comandos e Suricata de teste fora do lab | Ambiente de teste ou pré-produção, com aceitação formal antes da passagem a produção | No lab, a falta de um ambiente de teste completo obriga a separar o que se prova fora do que só se prova no equipamento real |
+| Vigiar o silêncio | Canário de 5 em 5 min, aviso aos 15 min | Janelas maiores (ex.: 60/120 min) e alertas num canal de turno | Sessões de ~1 h: com janelas longas, o mecanismo não seria testável |
+| Alterações ao desenho | Registadas como provisórias até à validação | Pedido de alteração com análise de impacto e aprovação | Uma premissa errada no desenho (User defined) só apareceu ao preparar a implementação |
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.8.16 (atividades de monitorização), A.8.15 (registo de eventos), A.8.29 (testes de segurança no desenvolvimento e na aceitação) e A.8.32 (gestão de alterações).
+
+**English summary:** On 2026-12-09, with no changes to the lab, its VMs or disk space, the silence-detection scripts for block 6 were drafted and tested outside the lab: a checker in the Wazuh VM (agent alive; canary alert indexed in the last 15 minutes), a minimal host check (VMs powered on, declared operational/maintenance state), and a canary generator with its own Suricata rule. Simulated commands passed 37 of 37 checks; a test Suricata passed 13 of 13 canary checks; several logic errors were found and fixed before installation. Decisions: keep Wazuh rule 504 as is, no MITRE mapping, canary sent from the Wazuh VM, custom rule file on OPNsense pending validation. The approved design of 05/12 needs a provisional correction (the "User defined" tab cannot hold a content-matching rule); it will only be updated after read-only checks on 2026-12-10 and the later end-to-end validation.
+
+---
+
 ## Screenshots 
 ### 2026-09-23
 
