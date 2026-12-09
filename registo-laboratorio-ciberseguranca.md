@@ -10915,6 +10915,104 @@ Problemas encontrados pelos testes e corrigidos antes de qualquer instalação:
 
 ---
 
+## Entrada #164 — Sessão de 09/12/2026 (fim de tarde): auditoria do OPNsense e da Kali antes da reposição — o acesso de 25/11 aconteceu antes da regra que o devia explicar
+
+**Data:** 2026-12-09.
+
+**Fase:** 10, bloco 10.4 — auditoria do bloco 1 (`claude/checklist-auditoria-bloco1.md`), adiantada para antes da saída das VMs da UC (10/12). Não altera o progresso do 10.4 (≈36%).
+
+**Máquinas usadas:** OPNsense (página de gestão no browser do Windows 11 e consola), Windows 11 e Kali (Settings do VMware e terminal). **Só leitura**: observar, comparar com o estado documentado e registar; nenhuma regra, definição ou ficheiro alterado; formulários abertos e fechados sem gravar.
+
+**Convenção:** a mesma da #155 a #163.
+
+**Capacidade (R5, 17:21):** `/` 86% (6,51 GiB livres), `/home` 85% (62,73 GiB), `/mnt/VMs` 93% (17,38 GiB) — espaço livre igual ou maior do que a 08/12; sem agravamento. [LIMITAÇÃO] Percentagens arredondadas pelo `df` (sem a coluna de espaço usado, as duas casas decimais de 08/12 não se reproduzem); a comparação faz-se pelos GiB livres. [LIMITAÇÃO] A ausência de agravamento face a 08/12 não significa que os limiares de capacidade estejam respeitados: `/mnt/VMs` (93%) continua acima do limiar de reavaliação dos riscos #8 e #9 (90%), e `/` (86%) e `/home` (85%) no limiar de ação (85%) — a considerar no bloco 0 de 10/12.
+
+**Limite desta auditoria:** as VMs da UC só saem a 10/12; a UC ainda podia alterar o OPNsense até lá. O que aqui se regista vale para 09/12; o histórico da configuração repete-se depois do bloco 0.
+
+---
+
+### 1. OPNsense — comparação com o estado documentado
+
+| # | Ponto | Resultado |
+|---|---|---|
+| A1 | Interfaces | ✅ Igual (#155): LAN `em1` 192.168.10.254/24; OPT1 `em0` 192.168.50.254/24; WAN `em2` DHCP 192.168.203.130/24. [FACTO] O «192.168.203.2» visto a 05/12 é o **gateway** da WAN, não o endereço — não houve mudança de DHCP |
+| A2 | Regras manuais da OPT1 | Igual a 08/12 (#162): a 9.7 (documentada) + a UC1486 (da UC, a retirar) |
+| A3 | Regras manuais da LAN | Igual ao documentado + **uma** regra a mais: pass TCP `192.168.10.1` → `192.168.50.30` portas 1514–1515, «UC1486 - Windows Server para Wazuh UC (1514-1515)» (empréstimo do agente do DC; nome exato agora conhecido) |
+| A4 | Floating | ✅ Sem regras manuais |
+| A5 | NAT de saída | ✅ Automatic. [DEDUÇÃO] O NAT automático inclui a DMZ: se a DMZ chega à internet, decide-se nas regras de filtragem (UC1486), não no NAT |
+| A6 | Suricata | ✅ Ativo; IPS e modo promíscuo desligados; só na LAN |
+| A7 | Plugin Wazuh Agent | Igual a 05/12 (#159): ativo, destino `192.168.50.30` (Wazuh da UC). Fica para o bloco 4 |
+| A8 | Gestão (Web GUI) | Igual a 08/12: HTTPS 443, escuta em **todas** as interfaces |
+| A9 | SSH | Igual a 08/12: porta 22, escuta em todas as interfaces, `root` e password permitidos |
+| A10 | Certificado da gestão | ✅ Igual (#156), no browser e na consola: SHA-256 `6baf7642…915e2c75` |
+| A11 | Histórico da configuração | Ver secção 2 |
+
+Observações sem decisão (para as decisões à parte do bloco 1):
+- [DEDUÇÃO] A regra de bloqueio da contenção 7.4 (#104) está **depois** da «Default allow LAN to any»: como a firewall aplica a primeira regra que corresponde, nunca é avaliada. Era temporária e a segmentação da #127 mudou a razão de existir.
+- [FACTO] Gestão: sessão de 240 min; registo de acessos («Access log») desligado — as entradas ficam no Audit, mas não cada pedido à gestão.
+
+### 2. Histórico da configuração (A11) [FACTO]
+
+Nenhuma gravação depois de **07/12 às 15:55 UTC** (até 09/12 às 18:13). A lista mostrou mais gravações a 25/11 do que as registadas na #159 e na #162:
+
+| 25/11 (UTC) | Origem | O quê |
+|---|---|---|
+| 16:02:13 | `root@192.168.50.51` | Edição de regras (`firewall_rules_edit.php`) |
+| 17:18:00 e 17:19:13 | `root@192.168.50.51` | Edição e aplicação de regras |
+| 17:39:03 | `(system)` | Migrações automáticas |
+| 17:47:44 | `(system)` | `firmware/register.php` |
+| 17:52:41 | `root@192.168.50.51` | Definições do agente Wazuh (já na #159) |
+
+- **Comparação 23/11 19:23 → 25/11 16:02 (só visualização):** a gravação das 16:02:13 acrescenta **uma única regra** — a UC1486 da OPT1 — com `created` = `root@192.168.50.51`, 25/11/2026 16:02:13 UTC. **Fica demonstrado que a UC1486 foi gravada pela primeira vez nesse momento** (fecha o [POR VERIFICAR] da #162). [LIMITAÇÃO] É a hora da gravação, não do início da edição; a entrada em vigor não se vê nesta versão.
+- [DEDUÇÃO, POR VERIFICAR] O `register.php` das 17:47 (registo de um pacote) é provavelmente a instalação do plugin Wazuh Agent, cinco minutos antes de ser configurado. As gravações das 17:18 e 17:19 serão a regra do empréstimo na LAN (não comparadas).
+
+### 3. Correção a uma dedução da #162
+
+A #162 (secção 3) deduziu que o pedido de 25/11 «entrou pela interface da DMZ, permitido pela regra 2» (a UC1486). Com o histórico, isso não se sustenta:
+
+- [FACTO] A UC1486 foi gravada pela sessão identificada como `root@192.168.50.51`, às 16:02:13 UTC. Antes dessa gravação, a OPT1 tinha apenas a regra 9.7 (Kali → Servidor Vulnerável) e as regras automáticas. A gravação da UC1486 não explica como a sessão chegou inicialmente à gestão.
+- [FACTO] Nenhuma das 19 regras automáticas da OPT1 deixa entrar tráfego da DMZ para a própria firewall (não há regra «anti-lockout» na OPT1); com as regras de então, um pedido à gestão vindo pela OPT1 seria bloqueado.
+- [FACTO] Na LAN há três regras automáticas «anti-lockout»: deixam passar TCP de **qualquer origem** para a própria firewall, nas portas 22, 80 e 443.
+- [DEDUÇÃO] Pelas regras, o caminho possível é a máquina com `192.168.50.51` estar ligada nessa altura a **outro segmento** (ex.: o da LAN). [LIMITAÇÃO] Isto mostra que esse caminho era permitido pelas regras — não que a máquina estava na LAN a 25/11, nem que um endereço `192.168.50.x` ligado à LAN alcançaria a firewall ao nível da rede. **O caminho do acesso das 16:02 fica por explicar [POR VERIFICAR].**
+- Evidência a preservar: a configuração de rede da VM `vuln-srv-01` (ficheiro `.vmx`) é guardada a 10/12 **antes** de a VM ser apagada (passo 0.3b da folha de execução), e comparada com os adaptadores do OPNsense. Mostrará a configuração de 10/12, não necessariamente a de 25/11.
+
+Mantém-se da #162: o serviço web de gestão foi alcançado e usado com privilégios de `root` a partir do endereço `192.168.50.51`; um endereço identifica uma máquina, não uma pessoa. A #162 não se altera; a correção fica aqui.
+
+### 4. Leituras para a deteção de silêncio (secção D) [FACTO]
+
+- **D1** — `grep -r "sid:1000001;" /usr/local/etc/suricata/` (consola): sem linhas, código de saída 1 → «não encontrado na árvore pesquisada» (não «SID livre»).
+- **D2a** — Os três ficheiros de definição de conjuntos de regras (`et-open.xml`, `opnsense.xml`, `sslbl.xml`) apontam para **endereços web**; o `inline::` do ET open designa um ficheiro dentro do pacote descarregado. Nenhum exemplo de ficheiro local. Não prova que um ficheiro local seria recusado nem que uma regra local é carregada e mantida (validações V1–V6). [DEDUÇÃO] Num lab isolado, a opção A da regra do canário pode exigir uma fonte web dentro do lab — decisão pendente.
+- **D2b** — O formulário *User defined* (OPNsense 25.1.12) tem só: Enabled, Source IP, Destination IP, SSL/Fingerprint, Action, Bypass, Description. Sem conteúdo, porta, protocolo ou SID: confirma, na versão do lab, que a regra do canário não cabe lá.
+
+### 5. Kali [FACTO]
+
+- **B1** — Um só adaptador, LAN segment **DMZ**, ligar ao arrancar (igual à #155). Já não está na configuração da UC vista a 07/12 (LAN, `192.168.10.10`). [POR VERIFICAR] Quem a repôs e quando.
+- **B2** — `eth0` `192.168.50.10/24`, gateway `192.168.50.254` (igual à #155). Também existem duas interfaces do Docker (`docker0`, `br-…`), desligadas, não documentadas — só observação.
+- **B3** — [DECISÃO] Só a 10/12, depois de retirar a UC1486, com `ping` (ICMP) e `curl` HTTPS (TCP): um `ping` falhado mostra só ICMP bloqueado, não «sem internet».
+
+### 6. O que fica para 10/12
+
+- Bloco 0, com o passo 0.3b antes da remoção da `vuln-srv-01`.
+- Repetir A11 (histórico) depois do bloco 0; B3; secção C (agente do DC e estado no Wazuh).
+- Bloco 1: retirar as duas regras da UC (OPT1 e LAN), repor o agente do DC.
+- Decisões à parte: gestão e SSH só na LAN (com salvaguarda); regra da contenção 7.4; registo de acessos e duração da sessão da gestão.
+
+---
+
+**Lab vs. organização real:**
+
+| Dimensão | No lab | Numa organização | Porque é diferente |
+|---|---|---|---|
+| Equipamento emprestado | Auditoria manual, ponto a ponto, contra a documentação, antes de repor | Gestão de configuração com linha de base e deteção automática de desvios | No lab, a documentação é a linha de base; sem ela, não se sabe o que repor |
+| Reconstruir um acesso | Histórico da configuração, Audit e regras cruzados à mão; a explicação mudou com uma fonte nova | Registos centralizados (SIEM) com retenção definida, incluindo os acessos à gestão | Uma dedução assente numa só fonte pode cair quando aparece outra |
+| Regra de salvaguarda da gestão (anti-lockout) | Ativa na LAN, para qualquer origem | Gestão só a partir de uma rede de administração, com origens definidas | A salvaguarda evita ficar sem acesso, mas alarga quem chega à gestão |
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.8.9 (gestão da configuração), A.8.15 (registo de eventos), A.8.20 (segurança das redes), A.8.22 (segregação de redes), A.8.2 (direitos de acesso privilegiado) e A.8.32 (gestão de alterações).
+
+**English summary:** A read-only audit of the lab firewall (OPNsense) and the Kali VM on 2026-12-09, against the documented state, before restoring what was lent to a course. Interfaces, floating rules, outbound NAT, IDS settings, the management certificate and the Kali network configuration match the documentation; two course rules remain to be removed (DMZ internet access and the DC agent to the course's Wazuh). The configuration history shows the DMZ rule was first saved on 2026-11-25 at 16:02 UTC by a session identified as root@192.168.50.51; entry #162 had deduced that this rule allowed that address to reach the management page, but the save does not explain how the session first reached it. Before that save, no DMZ rule (manual or automatic) let traffic reach the firewall itself, while the LAN anti-lockout rules allow any source: the path of that access remains unexplained, and the course VM's network configuration will be preserved before deletion. Checks for the silence-detection canary found no use of SID 1000001 in the rules tree, rule sets defined only by web sources, and a "User defined" form without content, port or SID fields. Nothing was changed.
+
+---
+
 ## Screenshots 
 ### 2026-09-23
 
