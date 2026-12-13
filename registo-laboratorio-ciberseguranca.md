@@ -11013,6 +11013,81 @@ Mantém-se da #162: o serviço web de gestão foi alcançado e usado com privil�
 
 ---
 
+## Entrada #165 — Sessões de 10 e 11/12/2026: fim do empréstimo à UC — VMs da UC apagadas, regras retiradas, agente do DC reposto e recuperação do anfitrião testada
+
+**Data:** 2026-12-10 e 2026-12-11.
+
+**Fase:** 10, bloco 10.4 — blocos 0, 1 e 2 do plano `claude/rascunho-sequencia-depois-11-12.md` (saída das VMs da UC, reposição do que foi emprestado, capacidade e recuperação). [DECISÃO] (Pedro, 11/12) a percentagem conta só os marcos da 10.4: este trabalho é pré-requisito e fica aqui, não na percentagem (≈36%, sem alteração).
+
+**Máquinas usadas:** anfitrião Linux Mint (terminal e VMware), OPNsense (gestão no browser do Windows 11), Kali, Windows Server (DC) e Wazuh do lab (SSH a partir do Windows 11).
+
+**Convenção:** a mesma da #155 a #164.
+
+---
+
+### 1. Capacidade (R5) — antes e depois
+
+| Partição | 10/12 antes | 12/12 10:01 | Notas |
+|---|---|---|---|
+| `/` | 86% (6,51 GiB) | 85% (6,9G) | Sem mudanças |
+| `/home` | 85% (62,73 GiB) | 71% (117G) | Curso (48G) passado para a pen; Lixo; ISO do Mint |
+| `/mnt/VMs` | 95,63% (10,20 GiB) — **acima da paragem (95%)** | 78% (51G) | VMs da UC (≈76G) apagadas; Timeshift reativado (≈36G) |
+
+[FACTO] A `/mnt/VMs` passou o limiar de paragem a 10/12 (perdeu ≈7 GiB entre 08 e 10/12; causa [POR VERIFICAR]). Depois do bloco 0 e da primeira cópia do Timeshift ficou abaixo dos 80%. A R4 (≥ 10% da partição livre; na `/mnt/VMs`, de 234G, ≈ 23,4 GiB) cumpre-se: ficaram 51G livres.
+
+### 2. Bloco 0 — saída das VMs da UC (10/12) [FACTO]
+
+- [DECISÃO] (Pedro) antecipado de 11/12 para 10/12: as VMs não são precisas durante quase um mês; a recuperação em janeiro é pelo material guardado e pelo Teams [relatado, não verificado]. P1 registada como decisão do Pedro, não como confirmação do formador.
+- Só existiam **duas** VMs da UC. O nome na biblioteca «wazuh-uc01486» corresponde ao ficheiro `/mnt/VMs/wazuh-uc01485/…/wazuh-uc01485.vmx` (confirmado no inventário do VMware). A `vuln-srv-01` tinha os ficheiros **soltos na raiz** da `/mnt/VMs`.
+- **Antes de apagar (0.3b):** a `vuln-srv-01` tinha um só adaptador, no mesmo segmento que o `ethernet2` do OPNsense. A 11/12 a Kali confirmou que o MAC desse adaptador responde por `192.168.50.254` → é a **OPT1 (DMZ)**. [LIMITAÇÃO] Configuração de 10/12, não de 25/11: não explica o acesso de 25/11 à gestão (#164, secção 3), que continua [POR VERIFICAR].
+- **Remoção:** Wazuh da UC pelo «Delete from Disk» (pasta própria, 60G); `vuln-srv-01` à mão, só os ficheiros com esse nome (22G) — o menu do VMware não excluía apagar mais do que devia numa pasta partilhada. Ficaram a OVA de instalação do Wazuh (≈4,7G, mantida para janeiro) e o disco `vuln-srv-01-disk1.vmdk` (6,7G, na pen). Biblioteca do VMware limpa (0 referências).
+
+### 3. Bloco 1 — reposição do lab (11/12) [FACTO]
+
+| Ponto | Resultado |
+|---|---|
+| A11 — histórico do OPNsense | Última gravação 07/12 15:55 UTC (lida a 11/12 às 19:30, antes das alterações A2 e A3) — nada novo desde a #164 |
+| A2 — regra OPT1 «UC1486 - DMZ para internet (exceto LAN)» | Retirada e aplicada; fica só a 9.7 |
+| A3 — regra LAN «UC1486 - Windows Server para Wazuh UC (1514-1515)» | Retirada e aplicada |
+| B1/B2 — Kali | Estava na **LAN** com `192.168.10.10` (configuração da UC, posta à mão; o `/etc/network/interfaces` tinha a do lab). Desligada e ligada → `192.168.50.10`, saída por `192.168.50.254`; o MAC da OPT1 aparece na tabela de vizinhos → está na DMZ |
+| B3 — Kali sem internet | 1.º teste com a Kali ainda na LAN: **inconclusivo** (saía pela «Default allow LAN»). Na DMZ: `ping 1.1.1.1` sem resposta; `curl` por nome com falha de resolução; `curl https://1.1.1.1` com tempo esgotado. Controlo positivo: os mesmos testes, com a Kali na LAN, obtiveram resposta. [VALIDAÇÃO] Sem conectividade para os destinos testados, coerente com a política da DMZ; não demonstra, isoladamente, o bloqueio de cada protocolo para qualquer destino ✅ |
+| C1/C2 — agente do DC | Cópias em `C:\bk-wazuh-projeto` (agosto): destino `192.168.10.30`, agente `003 windows-server`; **hash SHA-256 da chave igual** no DC e no Wazuh do lab (sem mostrar a chave). Repostas → `003 windows-server Active` |
+
+- [POR VERIFICAR] A 09/12 (#164) a Kali estava na DMZ; a 11/12 estava na LAN — mudou entre as duas datas, por quem e porquê não está registado.
+- Kali, alterações do lab: bloqueio do ecrã de ~5 para 15 min (lab isolado; afrouxamento consciente, reversível); perfil NetworkManager da UC (`192.168.10.10`, inativo) apagado.
+- Fica para o bloco 4: o agente Wazuh do OPNsense (ainda aponta para `192.168.50.30`, que já não existe).
+
+### 4. Bloco 2 — capacidade e recuperação do anfitrião [FACTO]
+
+- **Curso** (48G) copiado para a pen Ventoy (62 GB) e verificado com `diff -rq` (2859 itens iguais) antes de apagar da `/home`. Quatro nomes recusados pelo exFAT (`:`, quebra de linha, bytes inválidos, ponto final) — renomeados no PC. [LIMITAÇÃO] O `rsync` não avisou do nome terminado em ponto (código 0); só o `diff` o encontrou. A pen passa a ser a única cópia.
+- **Timeshift** reativado a 11/12 (compromisso: o mais tardar nesse dia): diário, manter 2. 1.ª cópia manual 20:21 (581 s, ≈33G); 1.ª diária automática 23:00 (≈3G). [LIMITAÇÃO] O Timeshift só pára abaixo de 1 GB livre — a R4 é garantida pela medição R5, não por ele.
+- **Pen de arranque testada:** Ventoy → Mint 22.3 ao vivo, sem bloqueio do Secure Boot. Com o tempo de espera do firmware a 0 s, o menu de arranque (F9) é difícil de apanhar; o método fiável é `sudo efibootmgr --bootnext 0004` antes de reiniciar.
+- **Efeito do reinício:** o anfitrião arrancou no kernel 6.8.0-155 (instalado a 07/12) e o VMware pediu os módulos. Resolvido com `vmware-modconfig --console --install-all` e `systemctl restart vmware` (índices já a 644).
+
+### 5. Pendentes
+
+- Decisões à parte do bloco 1: gestão e SSH do OPNsense só na LAN (com salvaguarda); regra da contenção 7.4 (está abaixo da «Default allow LAN» e nunca atua).
+- Acesso de 25/11 à gestão a partir de `192.168.50.51`: caminho por explicar (#162, #164).
+- Suricata do anfitrião: 4 alertas «ET HUNTING SUSPICIOUS Dotted Quad Host MZ Response» (`85.208.10.202` → `10.2.0.2`) a 11/12; hipótese Windows Update [POR VERIFICAR] no EveBox.
+- Teste de restauro do Timeshift (a primeira cópia de 11/12 foi criada, mas não restaurada); fazer numa sessão própria, com o método e o risco avaliados antes.
+- Bloco 3 (atualização do Wazuh) e seguintes.
+
+---
+
+**Lab vs. organização real:**
+
+| Dimensão | No lab | Numa organização | Porque é diferente |
+|---|---|---|---|
+| Devolver equipamento emprestado | Auditoria manual contra a documentação, regra a regra, antes e depois | Pedido de alteração com data de fim e reversão planeada | No lab, a única linha de base é a documentação |
+| Repor uma credencial | Comparar o hash da chave nos dois lados, sem a mostrar | Gestão de segredos centralizada e rotação | Confirma que a cópia é a certa sem a expor |
+| Validar os meios de recuperação | Arranque pela pen testado; primeira cópia Timeshift criada, restauro ainda não testado | Testes de reposição periódicos e documentados | A criação da cópia e o arranque do meio de recuperação não demonstram, isoladamente, que o sistema pode ser restaurado |
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.8.9 (gestão da configuração), A.8.32 (gestão de alterações), A.8.13 (cópias de segurança), A.8.6 (gestão da capacidade), A.8.22 (segregação de redes), A.5.11 (devolução de ativos).
+
+**English summary:** Closing the loan of lab resources to a course (10–11 Dec 2026). The two course VMs were removed after recording the network segment of one of them; the two temporary firewall rules were removed; the Kali VM was moved back to the DMZ and shown to have no Internet access (ICMP, DNS and HTTPS); the domain controller's Wazuh agent was restored after checking, by hash, that the backed-up key matched the manager. Disk usage dropped from above the stop threshold to below 80%, scheduled system snapshots were re-enabled and the boot USB was tested. Progress in milestones is unchanged (~36%).
+
+---
+
 ## Screenshots 
 ### 2026-09-23
 
