@@ -11088,6 +11088,101 @@ Mantém-se da #162: o serviço web de gestão foi alcançado e usado com privil�
 
 ---
 
+## Entrada #166 — Sessões de 12 e 13/12/2026: Wazuh 4.14.11, Suricata ligado ao Wazuh e deteção de silêncio montada e testada
+
+**Data:** 2026-12-12 e 2026-12-13.
+
+**Fase:** 10, bloco 10.4.
+
+[DECISÃO] (Pedro, 13/12) As entradas deixam de indicar percentagem de progresso; o acompanhamento passa a ser feito só em notas pessoais. As referências a «≈36%» nas #160 a #165 ficam como foram escritas.
+
+**Máquinas usadas:** Wazuh (192.168.10.30, SSH a partir do Windows 11), OPNsense (gestão no Windows 11 e SSH), Windows 11, Kali (DMZ) e Servidor Vulnerável (192.168.10.101); anfitrião Linux Mint (VMware, cron).
+
+**Convenção:** a mesma da #155 a #165.
+
+---
+
+### 1. Atualização do Wazuh 4.14.7 → 4.14.11 (12/12) [FACTO]
+
+- **Repetição da tentativa revertida a 06/12**, agora com a margem calculada a partir dessa lição: diferencial previsto ≈27 GB + 10% da `/home` (≈42 GiB) ≈ 70 GiB; livres 117G. Paragem se a `/home` descesse abaixo de 40 GiB.
+- **Preparação:** sem pacotes retidos; 4.14.11-1 disponível; disco da VM a 64%. Objetos do Dashboard exportados (7, nenhum personalizado); cópia das configurações (`/root/wazuh-confs-antes-update-20261212.tar.gz`, 399K); estado de referência (4 serviços ativos, agentes, versões, saúde yellow 209/10, 50 índices, política `retencao-90-dias`). Snapshot `2026-12-12_antes-update-wazuh` com a VM desligada.
+- **Atualização pela ordem do guia oficial:** indexer (OpenSearch 2.19.5 → 2.19.7; saúde igual à de antes; 17 plugins, 0 desatualizados) → manager e Filebeat (módulo e modelo novos; `filebeat test output` OK, TLS 1.3) → dashboard (configuração mantida, `diff` igual; 11 plugins, 0 desatualizados).
+- **Verificação:** versões 4.14.11-1; serviços ativos; agentes iguais; 50 índices e política presentes. Ponta a ponta: `Restart-Service WazuhSvc` no Windows 11 → alerta 503 «Wazuh agent started» no Dashboard (filtro `agent.name:windows11 and rule.id:503`).
+- **Espaço:** o diferencial voltou a crescer ≈27 GB (117G → 90G livres), quase igual a 06/12 — desta vez dentro da margem calculada.
+- **Alertas críticos analisados:** o Overview do Dashboard indicava 3 alertas críticos nas últimas 24 h; a pesquisa no Threat Hunting (`rule.level >= 15`, último dia) devolveu **4**, todos da regra 92213 no Windows 11 (11/12 às 20:00 e 20:07; 12/12 às 10:05 e 10:42), e foram os 4 os analisados: `powershell.exe` a criar `__PSScriptPolicyTest_*.ps1` em Temp — o falso positivo já documentado na #88. Prova: filtro negativo (`rule.id:92213 and not targetFilename:*PSScriptPolicyTest*`) → 0; filtro positivo → 4. [LIMITAÇÃO] A diferença entre os 3 do Overview e os 4 da pesquisa não foi verificada (janela de tempo ou atualização do Overview).
+- **Repositório Wazuh desativado** (recomendação do guia): o `apt update` já não o consulta; uma atualização do Ubuntu não muda o Wazuh sem plano.
+- **Validação durante a noite (13/12):** índice do dia criado à meia-noite (`green`). Depois, **snapshot removido com a R3** (sete verificações registadas nas notas: .vmsd, inventário, discos, cadeia CID 7e10ab97, VM desligada, R4 ≈75,4 GiB exigidos com 84G livres, sem cópia independente — exceção do #8). `/home` de 80% para 71%; arranque de verificação com os 4 serviços ativos.
+
+### 2. Eventos do OPNsense a chegar ao Wazuh (12/12) [FACTO]
+
+- **Integração pelo agente** (decisão de 05/12): o agente Wazuh já instalado no OPNsense mudou de destino (`192.168.50.30`, o Wazuh da UC já apagado → `192.168.10.30`). Snapshot do OPNsense `2026-12-12_antes-via-A` antes.
+- Registo automático: `authd` recebeu o pedido de `OPNsense.localdomain` vindo de 192.168.10.254 → **agente 005 Active**. Versão do agente compatível com o manager (agente 4.12.0 ≤ manager 4.14.11).
+- Prova: eventos 501 («New wazuh agent connected») e 510 (rootcheck) no Dashboard. Os 510 — «Files hidden inside directory '/boot/efi/efi/freebsd'. Link count does not match number of files (2,1)» — são um falso positivo do rootcheck na partição de arranque FAT.
+- [LIMITAÇÃO] Aqui só se validaram eventos do próprio agente (501 e 510). A chegada de um evento tirado de um registo do OPNsense — os alertas do Suricata (`eve.json`), lidos pelo agente — é validada na secção 3; os outros registos do OPNsense (firewall, sistema) não foram verificados nesta entrada.
+
+### 3. Tráfego de teste até ao alerta, nas quatro camadas (12/12) [FACTO]
+
+Controlo positivo de 05/12 repetido: `nmap -sV -p 80 192.168.10.101` a partir da Kali (DMZ), 17:49 UTC.
+
+| Camada | Onde | Resultado |
+|---|---|---|
+| 0 | Suricata (OPNsense) | 4 alertas «ET SCAN Possible Nmap User-Agent Observed» (SID 2024364) |
+| 1 | Arquivo do Wazuh (`alerts.json`) | 4, regra **86601** nível 3, agente OPNsense.localdomain, 192.168.50.10 → 192.168.10.101 |
+| 2 | Índice | `count: 4` |
+| 3 | Dashboard | 4 resultados |
+
+Os números batem (4/4/4/4). A integração foi validada no percurso de teste.
+
+### 4. Deteção de silêncio desenhada e montada (12/12) [FACTO]
+
+- **Mudança de desenho, com prova:** o OPNsense 25.1.12 só carrega conjuntos de regras por `http`/`https` (`downloader.py`, função `is_supported`) — a regra própria do canário (SID 1000001) exigiria um servidor web no lab. **[DECISÃO] (Pedro) caminho 2:** canário = pedido HTTP da VM do Wazuh ao OPNsense (porta 80) com a marca `LAB-CANARIO-SILENCIO-v1` no User-Agent; deteção pela regra ET **2024364**; separação pela regra Wazuh própria **100210** (filha da 86601: SID 2024364 + origem 192.168.10.30 + marca). Escolhido por ter menos componentes e menor manutenção, não por ser mais robusto em todas as circunstâncias.
+- **Revisão crítica antes da decisão** (Pedro, Cowork, Claude): a regra 2024364 é `$HOME_NET any -> any any` (compatível); o requisito novo de uma regra filha com ID próprio evita poluir e «normalizar» os alertas de Nmap reais; o plano B «servidor .101» foi descartado (VM muitas vezes desligada).
+- **Teste com um pedido:** o Suricata vê tráfego dirigido ao próprio OPNsense na LAN, e a marca chega ao Wazuh em `data.http.http_user_agent`. **Controlo negativo:** o mesmo pedido sem a marca continua a sair como 86601 — a separação funciona.
+- **Montagem:** VM do Wazuh — `/usr/local/bin/lab-canario.sh` e `/usr/local/bin/lab-silencio.sh` (cron do root, 5/5 min) e leitura do registo do verificador pelo Wazuh; anfitrião — `lab-estado.sh` (declara operacional/manutenção pelas variáveis guestinfo do VMware) e `lab-vigia-anfitriao.sh` (cron, notificação no ecrã). O verificador consulta o indexer **com verificação do certificado** (`root-ca.pem`).
+- **Dois grupos de regras Wazuh, com funções diferentes:** a **100210** identifica o canário normal — validada com eventos reais (com e sem marca) em `alerts.json`, no índice e no Dashboard, não no `wazuh-logtest`; as **100200–100204** traduzem o resultado do verificador (100200 OK, nível 0; 100201/100202 silêncio; 100203/100204 falha do próprio mecanismo) — validadas no `wazuh-logtest` com cinco linhas de teste.
+- **Canal de alerta [DECISÃO] (Pedro):** Dashboard do Wazuh (100201/100202 nível 10 = silêncio; 100203/100204 nível 8 = falha do mecanismo) + notificação no ecrã do anfitrião. [LIMITAÇÃO] Sem abrir o Dashboard não há aviso dos alertas Wazuh; numa organização, os alertas seriam encaminhados para um canal operacional.
+- **Caso normal:** `OK camada=1 camada=2 canarios=3` (12/12 19:42); Dashboard `rule.id:100210` (último dia, 19:57) → **9 resultados**: 2 testes à mão (19:00 e 19:16) e 7 do cron, de 5 em 5 minutos desde as 19:25, sem falhas.
+- **Noite de 12 para 13/12 (sem supervisão):** 187 canários, 0 erros de envio; nenhum aviso falso do verificador; vigia do anfitrião 186 `OK`, 0 avisos.
+- [LIMITAÇÃO] A deteção de silêncio indica onde a cadeia deixou de produzir o resultado esperado, não necessariamente porquê: separa o agente desligado (100201) da ausência do canário com o agente ativo (100202) e das falhas do próprio verificador (100203/100204), mas, dentro da 100202, o Suricata parado, uma falha no envio do canário, um problema de rede ou uma alteração ou remoção da regra ET 2024364 numa atualização dos conjuntos de regras produzem o mesmo resultado. O diagnóstico da causa é manual.
+
+### 5. Testes de corte e recuperação da deteção de silêncio (13/12) [FACTO]
+
+| Caso | O que se fez | Resultado |
+|---|---|---|
+| Manutenção | Estado declarado `manutencao` no anfitrião | `SUSPENSO estado=manutencao` no anfitrião e no Wazuh, sem alertas |
+| Agente ativo sem canário | 12:12 — linha do canário comentada em `/etc/cron.d/lab-silencio` (último canário às 12:10) | 12:22 ainda `OK canarios=1`; **12:27–12:52** `AVISO camada=2 sem canario em 15m` em todas as avaliações; alerta **100202** (nível 10) em `alerts.json` e no Dashboard (5 resultados de 12:27 a 12:47 na consulta das 12:51) |
+| Recuperação | 12:52 — linha do canário reposta | 12:57 `OK camada=1 camada=2 canarios=1` |
+| Agente indisponível | 13:03 — agente Wazuh parado no OPNsense (System → Diagnostics → Services → Stop) | Agente 005 `Disconnected` logo a seguir; **13:07 e 13:12** `AVISO camada=1 agente=005 Status: Disconnected (canario nao avaliado)`; alerta **100201** (nível 10) às 13:07 em `alerts.json` e no Dashboard |
+| Reposição | 13:13 — agente ligado (Start) | Agente 005 `Active`; 13:17 `OK camada=1 camada=2 canarios=1` |
+
+- O aviso apareceu na primeira avaliação esperada em cada caso (janela de 15 min no primeiro; logo a seguir à paragem no segundo), e o estado voltou a OK na primeira avaliação com canário depois da reposição.
+- [DEDUÇÃO] O agente ficou `Disconnected` de imediato porque a paragem foi limpa (o agente avisa o manager); os ≈15 minutos registados na #161 aplicam-se a um agente que deixa de responder.
+- [LIMITAÇÃO] Foi testada a paragem limpa do agente; uma falha abrupta (agente a deixar de responder sem aviso) não foi testada com o verificador — o aviso, nesse caso, só deverá surgir depois de o Wazuh marcar o agente como `Disconnected`.
+- O lab ficou como antes dos testes: cron do canário reposto, agente do OPNsense ativo.
+
+### 6. Pendentes
+
+- Ativação dos conjuntos de regras web do Suricata e repetição do teste com a Kali e o Servidor Vulnerável.
+- Snapshots do OPNsense: `2026-12-12_antes-via-A` e os cinco antigos — rever pela política (R1/R7).
+- Decisões à parte: registo de agentes no Wazuh sem password (`use_password no`); exceção para o falso positivo do PowerShell; gestão e SSH do OPNsense só na LAN; regra de contenção 7.4.
+- Teste de restauro do Timeshift (da #165).
+
+---
+
+**Lab vs. organização real:**
+
+| Dimensão | No lab | Numa organização | Porque é diferente |
+|---|---|---|---|
+| Atualizar um SIEM | Snapshot da VM inteira, margem de disco calculada a partir de uma tentativa falhada, verificação de ponta a ponta | Ambiente de testes, janela de manutenção, plano de reversão aprovado | A lição de 06/12 passou a ser o critério de 12/12 |
+| Validar a continuidade da deteção | Canário sintético com marca única, percorrendo uma regra Suricata específica até ao Dashboard | Testes sintéticos e monitorização da própria monitorização | A produção de um evento esperado não demonstra a cobertura de todas as regras ou cenários |
+| Triagem de alertas críticos | Filtro negativo e positivo para provar que todos são o mesmo falso positivo | Afinação de regras e exceções aprovadas | Contar alertas não é o mesmo que entender o que são |
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.8.32 (gestão de alterações), A.8.8 (gestão de vulnerabilidades técnicas), A.8.15 (registo de eventos), A.8.16 (atividades de monitorização), A.8.13 (cópias de segurança).
+
+**English summary:** On 12–13 December 2026 the lab SIEM (Wazuh) was upgraded from 4.14.7 to 4.14.11 with a VM snapshot and a disk-space margin derived from a failed attempt on 6 December, and verified end to end, including overnight. The firewall's Wazuh agent was redirected to the lab SIEM, and a Suricata alert was traced through four layers with matching counts (4/4/4/4). A silence-detection mechanism was installed: a marked HTTP request every five minutes triggers an existing Suricata rule, a custom Wazuh rule separates it from real scans, and a checker raises an alert if the agent or the canary stops. Cut-and-recovery tests (no canary, agent stopped, maintenance) behaved as expected: each alert appeared at the expected check and the state returned to OK after restoration.
+
+---
+
 ## Screenshots 
 ### 2026-09-23
 
