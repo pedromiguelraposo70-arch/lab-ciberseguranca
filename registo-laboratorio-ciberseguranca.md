@@ -11275,6 +11275,94 @@ O Servidor Vulnerável estava ligado e o Apache respondia (`302 Found`, Apache/2
 
 ---
 
+## Entrada #168 — Sessão de 14/12/2026 (tarde): a rede de casa do Suricata passou a ser só a LAN — o XSS e a travessia de diretórios passaram a ser detetados vindos da DMZ, e o pedido de SQLi de teste só gerou alerta com ponto e vírgula
+
+**Data:** 2026-12-14 (tarde).
+
+**Fase:** 10, bloco 10.4.
+
+**Máquinas usadas:** OPNsense (gestão no Windows 11 e SSH), Wazuh (SSH a partir do Windows 11), Windows 11, Kali (DMZ, 192.168.50.10) e Servidor Vulnerável (192.168.10.101); anfitrião Linux Mint.
+
+**Convenção:** a mesma da #155 a #167.
+
+---
+
+### 1. Ponto de partida e decisão (14/12)
+
+- **Risco #10, como está no registo de riscos** [FACTO]: ataque detetado pelo IDS mas não visto pelo analista no SIEM; vulnerabilidades registadas — sem integração Suricata → Wazuh e conjuntos web e sql não instalados; Médio (P2 × I2), provisório; gatilho de reclassificação — se o Suricata detetar ataques à aplicação («app + BD clientes»), I3 → Alto. [DEDUÇÃO] As duas vulnerabilidades registadas já foram tratadas (#166, #167); a lacuna que resta — a definição das redes — ainda não está no registo.
+- **O que o sensor vê** [DEDUÇÃO, pela topologia]: o Suricata escuta na interface LAN do OPNsense, por isso só vê o tráfego que passa pela firewall (DMZ ↔ LAN, LAN ↔ internet, LAN ↔ OPNsense). Duas máquinas da mesma LAN falam diretamente, sem passar por ele. Uma definição «tudo é externo» (`EXTERNAL_NET = any`) não acrescentaria cobertura LAN → LAN.
+- **Opções:** A) *Home networks* = só a LAN (`192.168.10.0/24`), pelo campo da página; B) bloco `vars` completo no `custom.yaml` — já rejeitado na #167 (governação); C) não alterar.
+- **[DECISÃO] (Pedro) opção A**, condicionada a verificações prévias: a definição exata da regra do canário, um controlo positivo que não dependa de suposições, e o estado atual registado. A alteração por si só não prova que o risco foi mitigado; o risco #10 não muda antes dos resultados. Não é a alteração posta de lado na #167: esta é feita pelo campo da página, que o OPNsense mantém.
+- **Reversão definida antes:** repor os três valores no campo e aplicar (reversível à mão — R1; o snapshot `2026-12-13_antes-regras-web` continua como último recurso). Reverter se faltar alguma variável, se o canário falhar ou se a integração com o Wazuh deixar de funcionar.
+
+### 2. Verificações antes da alteração [FACTO]
+
+- **Regra do canário (2024364):** `alert http $HOME_NET any -> any any (… flow:to_server,established; http.user_agent; content:"|20|Nmap"; …)`. Origem só `$HOME_NET`. [DEDUÇÃO] Com a LAN como rede de casa, o canário (origem 192.168.10.30) continua abrangido; o nmap da Kali (192.168.50.10) deixa de estar.
+- **Peso da alteração nas regras ativas** (15 combinações mais frequentes de origem → destino): ≈ 6 175 regras com origem `$EXTERNAL_NET` (ex.: 4 876 `$EXTERNAL_NET → $HTTP_SERVERS`), que não se aplicavam à Kali; ≈ 1 442 com origem `any`, que já se aplicavam; ≈ 359 com origem `$HOME_NET`/`$HTTP_SERVERS`, que deixam de se aplicar à Kali como origem. [DEDUÇÃO] As regras com origem `any` já viam a Kali a 13/12 e nenhuma disparou com os três pedidos — a definição das redes não explica tudo.
+- **Controlo positivo para a origem DMZ:** regra **2017616** «ET SCAN NETWORK Incoming Masscan detected» — `alert http any any -> $HOME_NET any (… http.user_agent; content:"masscan/"; depth:13 …)`. Origem `any`, destino o servidor (rede de casa antes e depois). Disparado antes da alteração (16:37:30, `curl -A 'masscan/1.0'`): **2017616** e também **2017615** «…Outgoing Masscan detected», que é `alert http $HOME_NET any -> any any` — disparou porque a Kali estava na rede de casa.
+- **Estado antes:** 28 variáveis (`suricata --dump-config`); `HOME_NET = [192.168.0.0/16,10.0.0.0/8,172.16.0.0/12]`; verificador `OK camada=1 camada=2 canarios=3` (16:32, 16:37); agentes 004 (Windows 11), 005 (OPNsense) e 001 (Servidor Vulnerável) ativos.
+
+### 3. A alteração (≈16:46) [FACTO]
+
+- *Services → Intrusion Detection → Administration → Settings*, *Home networks*: `192.168.0.0/16`, `10.0.0.0/8`, `172.16.0.0/12` → **`192.168.10.0/24`**; *Apply* sem erro.
+- `suricata.yaml` reescrito às 16:46; `--dump-config`: **28 variáveis**, e a única diferença em relação à referência é `HOME_NET = [192.168.10.0/24]`. O `EXTERNAL_NET` continua `!$HOME_NET`.
+
+### 4. Teste depois da alteração — os mesmos pedidos da Kali [FACTO]
+
+Previsão do Pedro para os pedidos 1–3: «não sei».
+
+| Hora | Teste | Previsto (pelo texto das regras) | Resultado no Suricata |
+|---|---|---|---|
+| 16:48:24 | Controlo `masscan/1.0` | 2017616 mantém-se; 2017615 deixa de disparar | ✅ 2017616; sem 2017615 |
+| 16:48 | `nmap -sV -p 80` | 2024364 deixa de disparar | ✅ sem 2024364; **4 × 2009358** «ET SCAN Nmap Scripting Engine User-Agent Detected» (`$EXTERNAL_NET → $HOME_NET`) |
+| 16:50:03 | Pedido 1 — SQLi (`UNION SELECT`, sem `;`) | pode passar a disparar | ❌ sem alerta (pedido sem `;`) |
+| 16:50:18 | Pedido 2 — XSS (`<script>`) | pode passar a disparar | ✅ **2009714** «ET WEB_SERVER Script tag in URI Possible Cross Site Scripting Attempt» (`$EXTERNAL_NET → $HTTP_SERVERS`) |
+| 16:51:34 | Pedido 3 — travessia (`../etc/passwd`) | pode passar a disparar | ✅ **2049400** «ET WEB_SERVER /etc/passwd Detected in URI» (`$EXTERNAL_NET → $HTTP_SERVERS`), apesar de o Apache ter recusado o pedido (400) |
+
+- **Camadas** — os 7 alertas depois da alteração: 1 × 2017616 (controlo masscan), 4 × 2009358 (nmap), 1 × 2009714 (XSS) e 1 × 2049400 (travessia). Estão os 7 no `eve.json`, os 7 como 86601 no Wazuh (`alerts.json`) e os 7 no Dashboard (Threat Hunting, `rule.id:86601 and data.src_ip:192.168.50.10`, última hora). O Dashboard mostrou 9 resultados: os 7, mais os 2 do controlo de antes da alteração (16:37:30 — 2017616 e 2017615).
+- **Canário depois da alteração:** `OK camada=1 camada=2 canarios=3` às 16:47, 16:52 e 16:57 (a janela das 16:57 inclui dois canários posteriores à alteração); regra 100210 no Wazuh.
+- [DEDUÇÃO] As regras que passaram a disparar têm origem `$EXTERNAL_NET`: é a evidência que a hipótese da #167 pedia, para o XSS e a travessia.
+
+### 5. O SQLi sem alerta — porquê [FACTO]
+
+- A grande maioria das regras ativas com `UNION SELECT` são de **aplicações concretas** (ET WEB_SPECIFIC_APPS): exigem primeiro o caminho dessa aplicação (ex.: `/vBSupport.php?`, `/gallery.php?`, `/index.php?option=com_…`) e nunca se aplicam a `/vulnerabilities/sqli/`. [LIMITAÇÃO] Lista vista só em parte.
+- Há duas regras **genéricas**: uma procura no corpo do pedido (o pedido de teste é um GET, sem corpo); a outra, **2006446** «ET WEB_SERVER Possible SQL Injection Attempt UNION SELECT in HTTP URI», exige um **ponto e vírgula** depois do `SELECT` (`pcre:"/UNION.+SELECT.+(?:\x3b|\x253b)/i"`) — o pedido 1 não o tinha.
+- **Teste com uma só diferença** (17:13:52, `…UNION+SELECT+NULL%3b--…`): Suricata — **2006446** ✅; Wazuh — 86601 ✅; Dashboard — **não verificado** para este alerta. Não se apresenta como validado nas três camadas.
+- **Resultado:** [FACTO] Nos pedidos testados, a regra 2006446 detetou `UNION SELECT` quando foi acrescentado um ponto e vírgula depois de `SELECT`; sem esse carácter, não gerou alerta. A cobertura de outras variantes não foi avaliada. Esta lacuna depende das regras, não da definição das redes.
+
+### 6. Estado no fim [FACTO]
+
+- **A alteração mantém-se:** nenhum critério de reversão se verificou (28 variáveis, canário em OK, integração com o Wazuh a funcionar).
+- [DECISÃO] (Pedro) A validação da cobertura web, deixada em aberto na #167, fica concluída: a decisão sobre as redes foi tomada, aplicada e verificada. As limitações passam para a consolidação.
+- [LIMITAÇÃO] Os alertas web chegam ao Wazuh com **nível 3** (o genérico da 86601), a mesma prioridade de um scan.
+- [LIMITAÇÃO] O Suricata continua a escutar só na LAN.
+- Risco #10 e snapshots do OPNsense sem alteração nesta sessão.
+
+### 7. Pendentes (consolidação)
+
+- Revisão do risco #10 com estes resultados (incluindo o gatilho de reclassificação).
+- Nível dos alertas web no Wazuh.
+- Lacuna do SQLi sem `;`.
+- Cobertura fora da LAN (dentro da DMZ e tráfego dirigido ao OPNsense).
+- Snapshots do OPNsense (R7/R3), incluindo o duplicado.
+- Acesso à consola do Servidor Vulnerável (password que não funciona).
+
+---
+
+**Lab vs. organização real:**
+
+| Dimensão | No lab | Numa organização | Porque é diferente |
+|---|---|---|---|
+| Alterar a configuração de um sensor | Previsões escritas a partir do texto das regras, controlo positivo validado antes, critérios de reversão definidos antes de mexer | Gestão de alterações com plano de teste e de reversão aprovados | Assim, o resultado confirma ou desmente uma previsão, em vez de ser lido depois de acontecer |
+| Definir a rede de casa | Só a LAN; a DMZ passa a ser tratada como externa | Redes definidas por zona de confiança; os servidores da DMZ também precisam de proteção | No lab a DMZ só tem o atacante; numa organização, excluí-la teria custos |
+| Saber o que as regras cobrem | Uma regra genérica de SQLi só dispara com `;` | Avaliação de cobertura por técnica e testes regulares | Ter regras ativas não é o mesmo que estar coberto |
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.8.16 (atividades de monitorização), A.8.32 (gestão de alterações), A.8.9 (gestão da configuração), A.8.22 (segregação de redes).
+
+**English summary:** On 14 December 2026 the lab IDS home network was changed from all private ranges to the LAN only, through the firewall's own settings page, after checking the canary rule, validating a positive control whose source is "any" and recording the previous state. Only the home-network variable changed. From the DMZ host, cross-site scripting and path traversal requests now raise alerts (rules whose source is the external network), and the alerts reach the SIEM and its dashboard; the silence-detection canary kept working. In the requests tested, the generic SQL injection rule alerted only when a semicolon followed SELECT; other variants were not assessed. The change was kept; web alerts arrive in the SIEM at a low level, and the risk assessment is left for consolidation.
+
+---
+
 ## Screenshots 
 ### 2026-09-23
 
