@@ -11183,6 +11183,98 @@ Os números batem (4/4/4/4). A integração foi validada no percurso de teste.
 
 ---
 
+## Entrada #167 — Sessões de 13/12 (tarde) e 14/12/2026: regras web do Suricata ativadas, mas sem alertas para os ataques vindos da DMZ — a causa provável está na definição das redes, e a alteração que a corrigiria foi testada à parte e posta de lado
+
+**Data:** 2026-12-13 (tarde) e 2026-12-14.
+
+**Fase:** 10, bloco 10.4.
+
+**Máquinas usadas:** OPNsense (gestão no Windows 11 e SSH), Wazuh (SSH a partir do Windows 11), Windows 11, Kali (DMZ, 192.168.50.10) e Servidor Vulnerável (192.168.10.101); anfitrião Linux Mint (VMware).
+
+**Convenção:** a mesma da #155 a #166.
+
+---
+
+### 1. Preparação da alteração ao Suricata (13/12) [FACTO]
+
+- **Snapshots existentes (R7):** [DECISÃO] (Pedro) o snapshot `2026-12-12_antes-via-A` do OPNsense mantém-se até ao fim deste trabalho, para decidir os snapshots do OPNsense em conjunto (evita fazer a R3 duas vezes; espaço suficiente).
+- **Espaço (R4):** `/mnt/VMs` com 49G livres (79%), acima do mínimo de ≈23,4 GiB.
+- **Snapshot antes da alteração (R1):** `2026-12-13_antes-regras-web`, com o OPNsense ligado (desligá-lo cortaria a rede do lab). Ficou **duplicado** — dois snapshots seguidos com o mesmo nome ([DEDUÇÃO] o «Take Snapshot» correu duas vezes). Não foi removido: uma remoção exige as verificações da R3.
+
+### 2. Ativação dos conjuntos de regras web (13/12) [FACTO]
+
+- Em *Services → Intrusion Detection → Administration → Download* foram ativados três conjuntos: **ET open/emerging-web_server**, **emerging-web_specific_apps** e **emerging-sql**. O `emerging-web_client` ficou de fora: protege quem navega, não o servidor.
+- *Download & Update Rules* às 17:26: os cinco conjuntos ativos ficaram com ficheiros de regras dessa hora, incluindo os dois que já estavam ativos desde 25/08 (`emerging-scan` e `emerging-attack_response`). [LIMITAÇÃO] A tabela da página não filtrou com a pesquisa «emerging»; a verificação foi feita por SSH (`ls -l /usr/local/etc/suricata/opnsense.rules/`).
+- **A regra do canário sobreviveu à atualização:** a 2024364 continua ativa em `emerging-scan.rules` (linha começada por `alert http`, sem `#`), e o verificador deu `OK camada=1 camada=2 canarios=3` às 17:27, 17:32 e 17:37 — a janela das 17:37 inclui dois canários enviados depois de as regras serem recarregadas. Era exatamente o risco descrito na limitação da #166 (uma atualização dos conjuntos de regras pode alterar ou remover a 2024364).
+
+### 3. Teste com a Kali — os mesmos pedidos de 05/12 (13/12) [FACTO]
+
+O Servidor Vulnerável estava ligado e o Apache respondia (`302 Found`, Apache/2.4.25). Os pedidos saíram da Kali (DMZ) para 192.168.10.101:80, sem sessão iniciada na aplicação — não chegam à base de dados.
+
+| # | Hora | Pedido | Resposta |
+|---|---|---|---|
+| 1 | 18:28:10 | Padrão de SQL injection (`UNION SELECT`) | 302 |
+| 2 | 18:28:36 | Padrão de XSS refletido (`<script>`) | 302 |
+| 3 | 18:28:56 | Travessia de diretórios (`../etc/passwd`, `--path-as-is`) | 400 (recusado pelo Apache) |
+| Controlo | 18:29 | `nmap -sV -p 80` | porta 80 aberta, Apache httpd 2.4.25 |
+
+- **Previsão do Pedro, antes de ver os alertas:** geram alerta os pedidos 1 e 2.
+- **Resultado no Suricata** (`eve.json`, alertas com origem 192.168.50.10 entre as 18:20 e as 18:29): **só 4 alertas da regra 2024364** (o controlo). **Nenhum alerta para os pedidos 1, 2 e 3.** A previsão não se confirmou.
+
+### 4. Porquê — duas hipóteses testadas uma de cada vez (13/12)
+
+- **H1 — as regras de SQL injection vêm desativadas:** rejeitada para as regras que interessam. Há regras de `UNION SELECT` ativas (ex.: «ET WEB_SERVER Possible SQL Injection UNION SELECT in HTTP…»); outras vêm desativadas de origem. [FACTO]
+- **H2 — a Kali é tratada como rede interna:** [FACTO] as regras ativas encontradas começam por `alert http $EXTERNAL_NET any -> …`; no `suricata.yaml`, `HOME_NET` = `[192.168.0.0/16,10.0.0.0/8,172.16.0.0/12]` (todas as redes privadas, incluindo a DMZ) e `EXTERNAL_NET` = `!$HOME_NET`. [DEDUÇÃO] As regras web que esperam tráfego de `$EXTERNAL_NET` para `$HOME_NET` não correspondem a pedidos cuja origem seja a Kali, enquanto esta estiver incluída em `$HOME_NET`. Não se generaliza a todas as regras web: as direções e condições não foram verificadas regra a regra.
+- **Página de definições** (*Settings*, modo avançado, sem alterações): existe o campo **Home networks** (os mesmos três valores do ficheiro — é daí que o `HOME_NET` é escrito); **não existe** nenhum campo para o `EXTERNAL_NET`. [FACTO]
+- [LIMITAÇÃO] **Interfaces = LAN:** o Suricata só escuta na LAN. Observa o tráfego DMZ → LAN que atravessa essa interface, mas não permite concluir que cobre o tráfego dentro da DMZ nem o dirigido ao próprio OPNsense pela interface da DMZ.
+- [DECISÃO] (Pedro, 13/12) Não alterar a configuração nesse dia; a dedução não altera o risco #10 enquanto não houver teste.
+
+### 5. Existe uma forma persistente de mudar o `EXTERNAL_NET`? (14/12)
+
+- **Fontes externas:** a documentação do OPNsense confirma que o `$EXTERNAL_NET` é tudo o que não é a rede de casa. Os relatos no fórum sobre o ficheiro `custom.yaml` contradizem-se (reescrito pela página ou no arranque numas versões; persistente numa versão mais recente do que a do lab). [LIMITAÇÃO] Relatos de terceiros, não verificados.
+- **Na instalação do lab (só leitura)** [FACTO]: o `suricata.yaml` termina com `include:` de `installed_rules.yaml` e `custom.yaml`; o `custom.yaml` em uso é um ficheiro vazio, previsto para alterações próprias («add custom persistent config below»), com a data do arranque do OPNsense; na pasta dos modelos existem `custom.yaml` e `custom.yaml.sample`, instalados com o pacote. [DEDUÇÃO] O ficheiro em uso é gerado a partir do modelo; a via persistente seria o modelo. [POR VERIFICAR] Persistência a uma atualização do OPNsense.
+- **Precaução do Pedro:** uma secção de topo repetida num ficheiro incluído pode substituir a original em vez de se juntar a ela — um bloco `vars` só com o `EXTERNAL_NET` poderia apagar as outras variáveis.
+- **Experiência isolada em `/tmp`, sem tocar no Suricata em funcionamento nem nos ficheiros reais:**
+  1. Referência: `suricata --dump-config` da configuração real → **28 variáveis** (`vars.*`).
+  2. Cópia do `suricata.yaml` em `/tmp`, diferente do original só nas duas linhas da inclusão (caminhos completos; `custom.yaml` de teste só com `EXTERNAL_NET: "any"`), confirmado com `diff`.
+  3. `--dump-config` da cópia → **2 variáveis**. Desapareceram o `HOME_NET`, todos os grupos de servidores (`HTTP_SERVERS`, `SQL_SERVERS`…) e todos os grupos de portas (`HTTP_PORTS = 80`, `SSH_PORTS = 22`…).
+  - [FACTO] Nesta configuração, um bloco `vars` mínimo no `custom.yaml` **substitui** a secção `vars` original por inteiro, em vez de acrescentar apenas a variável indicada. A precaução confirmou-se.
+  - [DEDUÇÃO] Aplicado ao `custom.yaml` real, o bloco mínimo teria retirado às regras as variáveis de que dependem.
+  - Os ficheiros de teste foram apagados no fim.
+- **[DECISÃO] (Pedro) não alterar a configuração.** Uma alternativa — copiar as 28 variáveis para o `custom.yaml`, mudando só o `EXTERNAL_NET` — foi posta de lado: o `HOME_NET` ficaria definido em dois sítios e uma alteração futura ao campo *Home networks* da página deixaria de ter efeito, sem aviso. A decisão sobre a cobertura e o risco #10 passa para a consolidação.
+
+### 6. Estado no fim [FACTO]
+
+- Conjuntos web e sql ativos e atualizados; canário intacto; configuração de redes do Suricata sem alterações.
+- [DECISÃO] (Pedro, 14/12) A validação da cobertura web fica **em aberto** até à consolidação: a ativação dos conjuntos foi feita, mas a cobertura pretendida não está validada. [DEDUÇÃO] A cobertura de deteção para tráfego interno continua por esclarecer, e não se sabe se existe uma solução persistente e coerente com a gestão do OPNsense.
+- [DECISÃO] (Pedro, R7) Os três snapshots do OPNsense (`2026-12-12_antes-via-A` e os dois `2026-12-13_antes-regras-web`) mantêm-se até essa decisão.
+- **Capacidade (R5, 14/12):** `/` 83%, `/home` 71%, `/mnt/VMs` **81%** (44G livres; era 79% a 13/12 — [DEDUÇÃO] hipótese não verificada: os dois snapshots tirados com o OPNsense ligado, que guardam a memória, podem explicar parte da subida). Nível de aviso: acompanhar; ação a 85%.
+
+### 7. Pendentes
+
+- Decisão sobre a cobertura web para tráfego interno (definição das redes do Suricata) e, se houver alteração, teste antes/depois com os mesmos pedidos.
+- Verificar as direções e condições das regras web concretas relevantes para o lab.
+- Cobertura do Suricata fora da LAN (dentro da DMZ e tráfego dirigido ao OPNsense).
+- Risco #10: sem alteração até haver evidência.
+- Snapshots do OPNsense: os três de 12–13/12 (incluindo o duplicado) e os cinco antigos — R7/R3 na consolidação.
+- Acesso à consola do Servidor Vulnerável: a password que o Pedro tem não funciona (não é preciso para os testes web).
+
+---
+
+**Lab vs. organização real:**
+
+| Dimensão | No lab | Numa organização | Porque é diferente |
+|---|---|---|---|
+| Testar uma alteração de configuração | Cópia em `/tmp` e `--dump-config`, sem tocar no serviço em funcionamento | Ambiente de testes e gestão de alterações antes de produção | A hipótese perigosa foi afastada sem risco para o sensor |
+| Definir o que é «rede interna» | Valor por omissão (todas as redes privadas), herdado sem revisão | Definição das redes alinhada com a segmentação e o inventário | Um valor por omissão decidiu, sem ninguém o ter decidido, o que o IDS vê como ataque |
+| Configuração fora da interface | Rejeitada: duplicaria o `HOME_NET` e tornaria inútil o campo da página | Configuração documentada e controlada; evitar alterações escondidas | O que a interface mostra deve corresponder ao que está em vigor |
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.8.16 (atividades de monitorização), A.8.9 (gestão da configuração), A.8.32 (gestão de alterações), A.8.22 (segregação de redes).
+
+**English summary:** On 13–14 December 2026 the web and SQL rule sets were enabled on the lab IDS (Suricata on OPNsense) after a snapshot; the canary rule used for silence detection survived the rule update. The same three web attack patterns as on 5 December, sent from the DMZ host, again produced no alerts, while the Nmap control produced four. The rules found start with `$EXTERNAL_NET`, and the IDS treats every private network, including the DMZ, as home network, so the likely cause is the network definition rather than missing rules; the sensor also listens on the LAN only. A custom configuration file is provided for local modifications, but an isolated test showed that a minimal block defining only `EXTERNAL_NET` there replaced all other variables (28 → 2). The configuration was left unchanged, validation of web coverage stays open until consolidation, and the risk assessment was not changed.
+
+---
+
 ## Screenshots 
 ### 2026-09-23
 
