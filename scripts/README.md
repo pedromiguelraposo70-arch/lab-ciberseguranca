@@ -47,3 +47,12 @@ Cada script, quando entrar, tem: o que faz (linguagem simples), entradas do regi
 **Onde vive / como corre:** na Kali, a cópia de trabalho `~/auditoria-v2.sh`; esta cópia no repositório é a referência versionada (SHA-256 `bbff9a09…0caf8a21`). Corre-se à mão, na Kali: `~/auditoria-v2.sh`, e o código de saída lê-se com `echo $?`. Cada execução grava `~/auditorias/auditoria-AAAAMMDD-HHMMSS.txt` na Kali. Não pede nem guarda passwords.
 
 **Só para uso no lab:** o IP do alvo está escrito no script, só testa o Servidor Vulnerável do lab e os resultados só valem a partir da origem indicada no relatório. As limitações vão impressas no próprio relatório.
+
+### Auditoria em duas partes (bloco 10.4, decisão A4)
+
+O script da Kali verifica os controlos do Servidor Vulnerável; a cadeia de deteção (Suricata → Wazuh) verifica-se à parte, no Wazuh, com o verificador da deteção de silêncio.
+
+- **Parte 1 — Kali:** `sha256sum ~/auditoria-v2.sh` — tem de dar `bbff9a09258e5bc3fae876b06cd891bf4195942882a1318a88dc23900caf8a21` (a cópia `scripts/auditoria-lab-v2.sh` deste repositório) — e depois `~/auditoria-v2.sh`.
+- **Parte 2 — Wazuh**, com o lab em estado operacional há pelo menos 15 minutos: `sudo /usr/local/bin/lab-silencio.sh` e depois `sudo tail -n 2 /var/log/lab-silencio.log`. Esperado: `OK camada=1 camada=2 canarios=N`.
+
+**Limitações:** nos 15 minutos seguintes à passagem ao estado operacional, o verificador fica em espera; verifica só o percurso do canário, não todos os eventos. **A parte 2 depende de scripts instalados localmente (verificador da deteção de silêncio) que ainda não estão publicados neste repositório**: o conteúdo público não chega, por si só, para reproduzir a auditoria completa. A prova de 15/12/2026 (#169) demonstra a execução bem-sucedida nessa sessão, não a reprodutibilidade a partir do repositório.

@@ -5,7 +5,7 @@
 **Dono da política:** Administração de sistemas
 **Revisão:** anual, ou após qualquer incidente relacionado com deteção
 
-**Histórico de revisões:** 2026-09-28 — reescrita após revisão do Pedro, para refletir os recursos reais da empresa (uma só pessoa em administração de sistemas, sem SOC) em vez de assumir uma estrutura maior do que a que existe.
+**Histórico de revisões:** 2026-09-28 — reescrita após revisão do Pedro, para refletir os recursos reais da empresa (uma só pessoa em administração de sistemas, sem SOC) em vez de assumir uma estrutura maior do que a que existe. · 2026-12-15 — regra 3.2: revisão dos alertas do Suricata em cada sessão, qualquer que seja o nível (risco #10; consolidação do bloco 10.4, #169); §4: risco #10 atualizado. Critérios de declaração de incidentes: a ponderar no balanço 10.5.
 
 ## Princípio orientador
 
@@ -27,6 +27,7 @@ Aplica-se aos sistemas com capacidade de registo/deteção já implementada: age
   - **Nível ≥12 (Alto):** investigado no próprio dia.
   - **Nível 7-11 (Médio):** revisto semanalmente, em lote.
   - **Abaixo de 7 (Baixo):** não revisto individualmente — fica disponível como contexto, só consultado se for preciso investigar algo relacionado.
+  - **Alertas do Suricata (grupo `suricata` no Wazuh):** revistos individualmente no início de cada sessão de trabalho, qualquer que seja o nível, cobrindo todo o período desde a revisão anterior. Motivo: chegam ao Wazuh com nível 3 e, pelo corte acima, não seriam revistos. Podem incluir alertas de ataques, reconhecimento e testes controlados, pelo que a sua natureza e relevância têm de ser avaliadas. Cada revisão é registada: data e hora, início e fim do período, filtro, número de alertas, alertas relevantes e respetiva classificação, resultado e ações.
   Esta distinção existe precisamente porque uma só pessoa, a acumular outras funções, não tem tempo para tratar todos os alertas da mesma forma.
 
   **Porquê o corte em 12, e não 10 ou outro valor:** duas razões, não uma escolha arbitrária. Primeiro, é onde a própria classificação oficial do Wazuh separa as categorias — a partir do nível 12 ("High importance event"), os níveis sobem para padrões de ataque já reconhecidos ou correlacionados (13-14) até ao 15 ("severe attack, sem margem para falsos positivos"); os níveis 10-11 ainda pertencem à categoria anterior (erros de utilizador repetidos, avisos de integridade). Segundo, é o nível que o próprio lab já usa: a regra `100013` (RCE via web shell, Entrada #102) foi construída a nível 12, descrita como "o mais alto do laboratório", enquanto o Kerberoasting e o AS-REP Roasting (`100011`/`100012`) ficam a nível 10 — e não por acaso, são exatamente os dois riscos já aceites conscientemente (risco #2). Cortar em 10 obrigaria a tratar alertas de um risco já decidido com a mesma urgência de uma RCE ativa, todos os dias — dilui a atenção da única pessoa disponível.
@@ -51,7 +52,7 @@ Aplica-se aos sistemas com capacidade de registo/deteção já implementada: age
 
 - **Risco #4** (`registo-riscos.xlsx`) — **mitigado (Sessão 9.4, Entrada #124):** uma verificação de saúde a cada minuto, ingerida pelo Wazuh como log próprio (como previa a regra 3.5), alerta quando o DVWA falha e reinicia-o à 2.ª falha seguida. É um controlo detetivo e corretivo, não preventivo. Limite: corre dentro da própria VM.
 - **Risco #7** — **parcial (Sessão 9.2, Entrada #120):** existe uma regra dedicada para a enumeração do AD, validada pela checklist da regra 3.4, mas só para enumeração rápida; a enumeração lenta continua a produzir apenas os alertas de fábrica enganadores.
-- **Risco #10** (novo, Entrada #129): os alertas do Suricata ficam no OPNsense e não chegam ao Wazuh — não há agente nem receção de syslog configurada. Integração prevista para a Fase 10.
+- **Risco #10** — **parcial (bloco 10.4, Entradas #166–#169):** os alertas do Suricata chegam ao Wazuh pelo agente do OPNsense, com as regras web ativas e deteção de silêncio no percurso do canário; continuam com nível 3 e sem notificação ativa. A revisão em cada sessão (regra 3.2) foi acrescentada a 2026-12-15; procedimento escrito e primeira revisão executada a 16/12/2026 (#169); execução regular ainda não demonstrada (avaliação no balanço 10.5). Classificação: Alto (P2 × I3).
 - **Incoerência a resolver (Fase 10):** as regras próprias que sinalizam ataque (enumeração do AD, comandos pelo servidor web, leitura do `/etc/shadow`, Kerberoasting) são de nível 10; pela regra 3.2, o nível 7–11 é revisto só semanalmente. Decidir se sobe o nível dessas regras ou se muda o corte.
 
 ## 5. Responsabilidades
@@ -63,6 +64,6 @@ Aplica-se aos sistemas com capacidade de registo/deteção já implementada: age
 
 ## Ligação a riscos e evidência
 
-Riscos #4 e #7 do `registo-riscos.xlsx`. Regras de deteção já implementadas: Kerberoasting/AS-REP Roasting, RCE via web shell, enumeração de AD (Fase 7). Lição de verificação por shell: `hardening-baseline.md`, ponto 4. Prática de ocultar dados pessoais: Entrada #97.
+Riscos #4, #7 e #10 do `registo-riscos.xlsx`. Regras de deteção já implementadas: Kerberoasting/AS-REP Roasting, RCE via web shell, enumeração de AD (Fase 7). Lição de verificação por shell: `hardening-baseline.md`, ponto 4. Prática de ocultar dados pessoais: Entrada #97.
 
 **Domínios:** ISO/IEC 27001:2022 A.8.15 (registo), A.8.16 (atividades de monitorização), A.5.7 (inteligência de ameaças, indiretamente); RGPD (dados pessoais em logs).

@@ -11363,6 +11363,106 @@ Previsão do Pedro para os pedidos 1–3: «não sei».
 
 ---
 
+## Entrada #169 — Sessões de 15 e 16/12/2026: consolidação do bloco 10.4 — seis decisões registadas, o risco #10 reclassificado para Alto, a política de monitorização emendada e a primeira revisão dos alertas do Suricata
+
+**Data:** 2026-12-15 e 2026-12-16.
+
+**Fase:** 10, bloco 10.4 (consolidação).
+
+**Máquinas usadas:** anfitrião Linux Mint (VMware, terminal); OPNsense (consola e gestão no Windows 11); Wazuh (terminal); Windows 11 (Dashboard do Wazuh, terminal); Kali (DMZ, 192.168.50.10) e Servidor Vulnerável (192.168.10.101) na prova da A4.
+
+**Convenção:** a mesma da #155 a #168.
+
+**Objetivo:** fechar o bloco 10.4 sem trabalho técnico novo, a não ser o necessário para executar decisões: decidir as questões que as entradas #166 a #168 deixaram em aberto, atualizar o registo de riscos, a Declaração de Aplicabilidade, a política de registo e monitorização, o guia da Fase 10 e o README dos scripts, e publicar o anexo de evidências.
+
+**Anexo de evidências:** `evidencias/2026-12-16-bloco-10.4.md` (saídas de comando filtradas, capturas de ecrã, registos contemporâneos e reconstruções, cada uma identificada como tal; referências às cópias integrais preservadas fora do repositório, com SHA-256).
+
+---
+
+### 1. Método
+
+Cada decisão ficou registada com o mesmo formato: decisão, o que está validado, o que não está validado, risco residual e reavaliação. As decisões foram tomadas uma de cada vez, depois de revisão crítica das propostas. As alterações aos documentos foram feitas só depois de aprovado o texto exato, e relidas do ficheiro depois de gravadas.
+
+### 2. As seis decisões (15/12)
+
+| Decisão | O que se decidiu | Validado | Não validado / risco residual | Reavaliação |
+|---|---|---|---|---|
+| A1 — nível dos alertas web | Manter o nível 3 no Wazuh | Os alertas web testados chegam ao Wazuh e ao Dashboard (#168) | Distinção entre ataques à aplicação, scans e outros eventos; adequação do nível 3 para priorizar. A gravidade 1 do Suricata inclui ataques, scans e o canário | Fase posterior; uma regra Wazuh por SID (A1-c) fica como possibilidade, não aprovada |
+| A2 — SQLi sem `;` | Aceitar e documentar a lacuna | SQLi `UNION SELECT` com `;` detetado (2006446 → 86601) | O pedido testado sem `;` não gerou alerta; outras variantes não avaliadas; deteção do lado do servidor não demonstrada nos registos analisados (causa por verificar). Pedidos de SQLi que não correspondam às assinaturas ativas, como o testado sem `;`, podem passar sem alerta | Investigação do lado do servidor (A2-c), dependente da A6 |
+| A3 — Suricata só na LAN | Aceitar e documentar a limitação | Deteção do tráfego DMZ → LAN (#168) | Tráfego DMZ → firewall, DMZ → internet, dentro da DMZ e internet → firewall não monitorizados | Depois da decisão sobre restringir a gestão do OPNsense à LAN. Ressalva: restringir a gestão não substitui monitorizar a DMZ |
+| A4 — auditoria | Auditoria em duas partes: script na Kali e verificador no Wazuh | Prova de 15/12 com resultado OK nas duas partes (secção 3) | Só verifica o percurso do canário; nos 15 minutos seguintes ao estado operacional o verificador está em espera | Se for preciso automatizar ou ter um relatório único |
+| A5 — snapshots do OPNsense | Manter só o mais recente e remover os outros sete | Ver secção 4 | Restauro do snapshot mantido e da cópia da configuração não testados | Antes da próxima alteração de risco ao OPNsense (R1, R7) |
+| A6 — consola do Servidor Vulnerável | Registar como pendência; não resolver no 10.4 | A VM arranca e o serviço web responde | Acesso de administração pela consola falha com a password conhecida; SSH por verificar. Sem acesso de administração demonstrado, não foi possível ler os registos do Apache, verificar o agente a partir de dentro, nem atualizar ou corrigir a VM | Antes da A2-c |
+
+Fora das seis decisões, ficou acordada a posição sobre o Ubuntu Desktop (ubuntu-wg): desligado e conservado, sem utilização na Fase 10; qualquer reutilização exige atualização e verificação numa rede controlada antes de voltar à rede do lab; decisão definitiva no planeamento da Fase 11.
+
+### 3. Prova da auditoria em duas partes (15/12) [FACTO]
+
+- **Kali, 11:40:** `sha256sum ~/auditoria-v2.sh` igual à referência do repositório (`bbff9a09…0caf8a21`); relatório `auditoria-20261215-114042.txt`: 3 testados, 3 PASS (FTP `anonymous` recusado, FTP `pedro` recusado, Samba sem credenciais recusado); os dois testes controlados deram o resultado previsto.
+- **Wazuh, 11:42:** execução manual do verificador → `OK camada=1 camada=2 canarios=3`.
+- A instrução ficou no `scripts/README.md`, com a limitação explícita de que a parte 2 depende de scripts instalados localmente, ainda não publicados no repositório.
+
+### 4. Execução da A5 — snapshots do OPNsense (15/12) [FACTO]
+
+- **Condição prévia (Pedro):** provar que o snapshot a manter já tinha a configuração posterior à troca de certificados (risco #11). Três provas: cronologia (troca a 21–23/11, snapshot a 13/12); cadeia linear no `.vmsd`; no estado atual, só o certificado novo (System → Trust → Certificates). [LIMITAÇÃO] Verificação indireta, sem repor o snapshot.
+- **Antes:** configuração exportada cifrada (a cópia contém segredos: fora do repositório); lab em manutenção; VM desligada. Verificações da R3: VM desligada, 8 snapshots no inventário, espaço (44G livres na `/mnt/VMs`; mínimo da R4 para consolidação: maior diferencial, 2,7G, mais 10% da partição, ≈23,4G — cerca de 26G), cadeia de discos coerente (cada `parentCID` igual ao `CID` anterior), `.vmsd` linear, `.vmx` a usar o último disco da cadeia.
+- **Remoção:** sete snapshots, um a um, pelo Snapshot Manager, com `vmrun listSnapshots` depois de cada um (8 → 1). Os dois snapshots com o mesmo nome (`2026-12-13_antes-regras-web`) foram distinguidos pelo `.vmsd` antes de remover o mais antigo.
+- **Depois:** cadeia `OPNsense.vmdk` → `OPNsense-000007.vmdk` coerente; o snapshot mantido aponta para o disco base; a VM arrancou com LAN, DMZ e WAN corretas; verificador com OK das 13:22 às 13:42.
+- **Espaço:** `/mnt/VMs` de 81% (44G livres) para 75% (56G); pasta do OPNsense de 19G para 6,1G.
+- **Risco residual:** sem regresso a estados anteriores a 13/12 (aceite); o OPNsense não tem cópia independente (fora da R6); a cópia cifrada da configuração está no mesmo anfitrião.
+
+### 5. Registo de riscos
+
+- **#10 — reclassificado de Médio (P2 × I2), provisório, para Alto (P2 × I3), inerente e residual.** [FACTO] A integração e as regras web corrigiram as vulnerabilidades técnicas registadas inicialmente. [DECISÃO] A reclassificação resulta da avaliação atual do impacto potencial sobre a aplicação e a base de dados de clientes (C/I altas, #108). O gatilho escrito não disparou à letra: os testes foram feitos contra o DVWA, não contra a aplicação de encomendas. [DEDUÇÃO] A melhoria técnica não elimina o risco de os alertas não serem vistos pelo analista: chegam com nível 3, sem notificação ativa e sem distinção validada entre ataques e scans. Tratamento aprovado: revisão dos alertas do Suricata em cada sessão. A probabilidade só é reavaliada com evidência de cumprimento, no balanço 10.5. As lacunas A2/A3 ficam registadas aqui; o seu enquadramento no registo de riscos decide-se no balanço 10.5.
+- **#6 — sem alteração de classificação.** O Wazuh foi atualizado a 12/12 (#166) sem cumprir a condição «cópias (R6)», ao abrigo da exceção do risco #8 (#160). O repositório do Wazuh está desativado. O sistema operativo da VM do Wazuh tem atualizações automáticas diárias de segurança: a 15/12 havia 53 atualizações normais e uma de segurança (`sudo`) pendentes; o `sudo` foi instalado automaticamente a 16/12 às 11:04. A 15/12 a instalação automática tinha corrido às 10:45, antes da atualização da lista de pacotes (10:52). O Dashboard anuncia uma versão nova do Wazuh (por avaliar).
+- **#9 — sem alteração de classificação.** Revisão parcial de snapshots (só o OPNsense, A5). A revisão das restantes VMs só é exigida pela R5 a partir de 85%.
+- **#8 — sem alteração.**
+
+### 6. Declaração de Aplicabilidade e política de registo e monitorização
+
+- **Política, regra 3.2 (emenda de 15/12):** os alertas do Suricata (grupo `suricata`) passam a ser revistos em cada sessão, qualquer que seja o nível. Sem esta emenda, a rotina aprovada para o #10 contradizia a regra, que não revê individualmente alertas abaixo de 7. Os critérios de declaração de incidentes ficam para o balanço 10.5.
+- **SoA:** A.5.25 acrescentado — 🟡 Parcial: triagem técnica demonstrada (#166, #168), mas sem critérios para declarar incidentes nem decisões registadas. A.8.15 e A.8.16 continuam 🟡: as lacunas antigas fecharam, ficam as atuais (revisão por executar regularmente, A1, A2, A3, enumeração lenta). A.8.6, A.8.8 e A.8.13 mantêm o estado, com notas. Risco #10 renomeado («Alertas de rede recebidos pelo SIEM, mas sem revisão sistemática pelo analista»), tratamento «Mitigar — parcial».
+
+### 7. Guia da Fase 10 e README dos scripts
+
+- Três pendências fechadas com evidência: Timeshift reativado (#165), VMs da UC retiradas (#165), registos das atualizações automáticas do Wazuh consultados (15/12).
+- Dezasseis pendências novas, entre elas a implementação da revisão dos alertas, a recuperação do acesso ao Servidor Vulnerável (A6), a investigação A2-c, a decisão sobre a gestão do OPNsense e a interface DMZ (A3), a versão nova do Wazuh, a publicação dos scripts da deteção de silêncio (depois de revisão de segurança) e os pontos para o balanço 10.5. A do `sudo` já fechou (16/12).
+- Secção 3 do guia: procedimento escrito da revisão dos alertas do Suricata (filtro `rule.groups:suricata`, período desde a revisão anterior, classificação de cada alerta, registo).
+
+### 8. Primeira revisão dos alertas do Suricata (16/12) [FACTO]
+
+- Período: 12/12/2026 17:28 (agente do OPNsense ligado ao Wazuh do lab) a 16/12/2026 11:13:15. Filtro `rule.groups:suricata`.
+- 20 alertas, todos da regra 86601, nível 3. Todos correspondem a testes registados: nmap da Kali (12/12, 13/12, 14/12), `curl` com User-Agent `masscan` (14/12) e os pedidos web de 14/12 (XSS, `/etc/passwd`, SQLi com `;`). Dois alertas de 12/12 vêm do próprio Wazuh (192.168.10.30): às 18:15, o canário antes de existir a regra 100210 (com a marca no User-Agent); às 19:00, o pedido sem a marca usado para validar a regra 100210 (teste B, #166). Por esclarecer: 0.
+- [LIMITAÇÃO] A exclusão do canário pelo grupo só vale a partir da ativação da regra 100210 (12/12, 18:58:48). Uma revisão não demonstra que a rotina está consolidada: isso avalia-se no balanço 10.5.
+
+### 9. Outras ocorrências
+
+- **Windows 11:** o ecrã apagava-se ao fim de 5 min (corrente) ou 3 min (bateria) e pedia a password ao voltar. Passou a 15 min nos dois casos (`powercfg`), como a Kali na #165: afrouxamento consciente e reversível, num lab isolado. [LIMITAÇÃO] A máquina está no domínio; uma política do DC poderia repor os valores.
+- **Disco do anfitrião (`/`):** o `df -h` apresentava 85% a 16/12 (valor arredondado); medição exata de 84,10%, abaixo do limiar de ação de 85% da R5. A perda de espaço desde 15/12 veio das versões do VS Code (snap) descarregadas e não instaladas, porque o programa estava aberto. Fechado o VS Code, a atualização concluiu; ficaram ficheiros do snap que não foram apagados à mão. A `/` fica em acompanhamento.
+- **Correções feitas durante a consolidação:** uma remissão das lacunas A2/A3 para o risco #7 foi retirada (o #7 trata alertas que disparam pela técnica errada, não ausência de deteção); a afirmação de que a revisão global de snapshots «continuava pendente» foi corrigida (a R5 só a exige a partir de 85%).
+
+### 10. Estado no fim
+
+- Bloco 10.4: decisões registadas, documentos atualizados, anexo publicado.
+- O que continua em aberto está no guia da Fase 10 («Pendências que não fecham com o bloco»).
+
+---
+
+**Lab vs. organização real:**
+
+| Dimensão | No lab | Numa organização | Porque é diferente |
+|---|---|---|---|
+| Fechar um projeto técnico | Decisões registadas uma a uma, com validado, não validado e risco residual | Revisão de fecho com aprovação formal e transferência para a operação | Fechar não é declarar sucesso; é saber o que ficou provado e o que não ficou |
+| Reclassificar um risco depois de o tratar | O #10 subiu para Alto depois da integração | Reavaliação do risco depois de cada tratamento | Ver melhor o problema pode mostrar que era maior do que se julgava |
+| Rever alertas | Uma pessoa revê os alertas do Suricata em cada sessão, com registo | Equipa de monitorização com turnos, prioridades e notificação | Sem notificação, a revisão depende da disciplina de uma pessoa |
+| Remover pontos de recuperação | Sete snapshots removidos depois de provar que o mantido serve | Política de retenção aprovada, cópias independentes testadas | Sem cópias independentes, o snapshot é o único recurso |
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.5.25 (avaliação e decisão sobre eventos), A.8.15 (registo), A.8.16 (atividades de monitorização), A.8.8 (gestão de vulnerabilidades técnicas), A.8.6 (gestão da capacidade), A.8.13 (cópias de segurança), A.8.32 (gestão de alterações); cláusula 6.1.3 (tratamento do risco).
+
+**English summary:** On 15 and 16 December 2026 the lab closed block 10.4 (Suricata alerts into Wazuh and silence detection). Six open questions were decided one at a time, each with what was validated, what was not, the residual risk and when to reassess. Risk #10 was raised from a provisional Medium to High: the integration fixed the original technical gaps, but nothing yet shows that the analyst sees the alerts, which arrive at level 3 without notification. The monitoring policy was amended so that Suricata alerts are reviewed at every session, the Statement of Applicability gained control A.5.25 as partial, and the first review covered 20 alerts, all matching recorded tests. Seven old firewall snapshots were removed after documented checks.
+
+---
+
 ## Screenshots 
 ### 2026-09-23
 
