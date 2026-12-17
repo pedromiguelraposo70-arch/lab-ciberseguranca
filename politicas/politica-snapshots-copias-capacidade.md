@@ -4,7 +4,7 @@
 **Data de aprovação:** 2026-10-26 (Sessão 10.0.3, Entrada #133), regra a regra, pelo Pedro.
 **Dono da política:** o Pedro, como responsável pelo laboratório.
 **Revisão:** no fecho da Fase 10, ou depois da primeira operação de limpeza de snapshots, ou se um limite da R5 for ultrapassado.
-**Última revisão:** 25/11/2026 (#157): suporte da R6 decidido, por adquirir. Anterior: 17/11/2026 (#155), desencadeada pela ultrapassagem do limite de 90% da R5 na `/mnt/VMs` (95,53%, 16/11): acrescentadas a R8 e a exceção temporária das VMs da UC01486; achados sem alteração de regras: R7 em alterações revertidas, Timeshift fora das definições, alinhamento do texto da R5.
+**Última revisão:** 16/12/2026: R5 — critério de contagem (ultrapassar, em percentagem exata), medição exata perto de um limiar e registo das VMs ligadas. Anterior: 25/11/2026 (#157): suporte da R6 decidido, por adquirir. Anterior: 17/11/2026 (#155), desencadeada pela ultrapassagem do limite de 90% da R5 na `/mnt/VMs` (95,53%, 16/11): acrescentadas a R8 e a exceção temporária das VMs da UC01486; achados sem alteração de regras: R7 em alterações revertidas, Timeshift fora das definições, alinhamento do texto da R5.
 **Estado:** em vigor. **R6 por executar** — suporte decidido a 25/11/2026 (disco externo de 512 GB, USB 3), por adquirir e com capacidade por validar; exceção temporária ao risco #8 (#157); e **não se afirma que exista uma cópia independente**.
 **Base:** Entradas #131 e #132 (medições de 25/10/2026) e proposta da Fase 10 (bloco 10.0).
 
@@ -58,8 +58,10 @@ Garantir que o lab **se consegue recuperar** depois de uma alteração ou de uma
   - **80%** — aviso: registar e acompanhar;
   - **85%** — ação: rever a situação (snapshots e retenções) e registar. **Não** implica remover nada automaticamente: qualquer remoção continua sujeita à R2, à R3 e à R4;
   - **90%** — gatilho já escrito do risco #8 (`/home`, `/mnt/VMs`): reavaliar os riscos #8 e #9.
-- *Quando:* medição no início de cada sessão do lab, com o mesmo método (`df -h`).
-- *Evidência:* os valores medidos, na entrada da sessão.
+
+  Um nível conta quando a ocupação **ultrapassa** o valor indicado, em percentagem exata (não arredondada).
+- *Quando:* medição no início de cada sessão do lab, com o mesmo método (`df -h`). Perto de um limiar (a menos de um ponto percentual), confirmar com a medição exata em blocos (`df -B1M`: usados ÷ (usados + livres), com os valores em blocos, sem arredondar; resultado com duas casas decimais), porque o `df -h` arredonda a percentagem para cima.
+- *Evidência:* os valores medidos e as VMs ligadas no momento da medição, na entrada da sessão.
 - *Estado à entrada em vigor:* a 25/10 (#131), `/` a 88% e `/home` a 89% já estão acima do nível de ação: exigem revisão e registo na próxima sessão.
 
 **R6 — Cópia independente das VMs críticas.** [aprovada pelo Pedro; POR EXECUTAR — suporte decidido (disco externo de 512 GB, USB 3, 25/11/2026), por adquirir; capacidade por validar]

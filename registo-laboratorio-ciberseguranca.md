@@ -11463,6 +11463,62 @@ Fora das seis decisões, ficou acordada a posição sobre o Ubuntu Desktop (ubun
 
 ---
 
+## Entrada #170 — Sessões de 16 e 17/12/2026: arrumação inicial do bloco 10.5 — quatro pendências do guia fechadas, a R5 revista, limpeza do anfitrião e acesso ao Servidor Vulnerável recuperado
+
+**Data:** 2026-12-16 (depois da publicação da #169) e 2026-12-17.
+
+**Fase:** 10, bloco 10.5 (arrumação inicial, antes do balanço).
+
+**Máquinas usadas:** anfitrião Linux Mint (terminal, Gestor de Atualizações, Timeshift); OPNsense (DHCP da LAN); Servidor Vulnerável (consola, modo de recuperação, SSH); Windows 11 (PowerShell).
+
+**Convenção:** a mesma da #155 a #169.
+
+**Objetivo:** fechar as pendências do guia que não exigem trabalho técnico novo, registar a limpeza do anfitrião e recuperar o acesso de administração ao Servidor Vulnerável (A6, linha 69 do guia). Esta entrada regista só o que tem evidência verificável.
+
+---
+
+### 1. Pendências do guia fechadas a 16/12 (depois da #169) [FACTO]
+
+- **Pasta `Claude outputs/`** (fora do repositório): sem material do lab em falta no repositório; ficheiros de LinkedIn movidos para o arquivo privado dos posts, versão antiga do plano de conteúdos apagada, pasta removida.
+- **R5 revista** na política de snapshots, cópias e capacidade: um nível conta quando a ocupação **ultrapassa** o valor, em percentagem exata; perto de um limiar, medição exata com `df -B1M` (usado ÷ (usado + livre), sem arredondar valores intermédios, duas casas decimais); a evidência regista as VMs ligadas.
+- **#134:** não conta como primeira aplicação da R5 (não regista a medição como feita no início de uma sessão; a própria #134 fixou esse gatilho para o futuro).
+- **Wazuh 5.0.0:** adiado. Versão maior; instalada a 4.14.11, a mais recente da série 4.14. Reavaliar no planeamento da Fase 11, ou antes nas condições escritas no guia.
+
+### 2. Limpeza do anfitrião [FACTO]
+
+- **Timeshift (16/12):** removida a cópia manual de 11/12 (`2026-12-11_20-21-03`), que não roda automaticamente. Ficam só as duas cópias diárias mais recentes, como decidido. `/mnt/VMs` passou de 55G para 59G livres.
+- **Kernel (17/12):** medição R5 no início da sessão, sem VMs ligadas: `/` a 84,73% (exato), a 0,27 pontos do nível de ação. Removido o kernel 6.8.0-142 pelo Gestor de Atualizações; ficam o 151 (recurso) e o 155 (em uso). `/` passou para 83,97%.
+- [DECISÃO] Manter a série base 6.8 (não as séries HWE): os módulos do VMware e o controlador Wi-Fi dependem do kernel.
+
+### 3. Acesso ao Servidor Vulnerável (A6, 17/12)
+
+**3.1 Diagnóstico [FACTO]**
+- Primeira tentativa de SSH falhou sem chegar ao servidor: o Windows 11 tinha um endereço automático (169.254.x.x) porque o OPNsense estava desligado e não havia DHCP na LAN. Ligado o OPNsense: Windows 11 em 192.168.10.100, gateway 192.168.10.254; porta 22 do Servidor Vulnerável aberta (`Test-NetConnection` → `TcpTestSucceeded: True`).
+- SSH com o utilizador `pedro` e a password guardada no gestor de passwords: `Permission denied`. Consola da VM: `Login incorrect`.
+- Conclusão: **a credencial guardada no gestor não correspondia à do servidor.** O utilizador `pedro` existe (`/home` contém `pedro` e `testeftp`).
+
+**3.2 Reposição da password [FACTO]**
+- Frase-passe nova gerada no gestor de passwords e guardada na entrada do servidor **antes** da reposição.
+- Modo de recuperação: menu GRUB → *Advanced options* → kernel 6.8.0-138 do Servidor Vulnerável *(recovery mode)* → `root` → `mount -o remount,rw /` → `passwd pedro` → `password updated successfully` → `reboot`.
+- Verificação: entrada na consola e por SSH a partir do Windows 11, com a password nova.
+
+**3.3 Desvios e limitações**
+- [LIMITAÇÃO — desvio] O critério da pendência exigia, se fosse preciso repor a password, **snapshot antes (R1) e sessão própria**. Não foi feito snapshot e a reposição foi feita na mesma sessão. O desvio só foi notado depois. A alteração foi só a password de um utilizador, verificada a seguir.
+- [LIMITAÇÃO] Durante o diagnóstico, o início da password guardada no gestor foi escrito no chat por engano. Essa password não correspondia à password efetiva do servidor e não era reutilizada noutro sistema (cada sistema do lab e o anfitrião têm uma password diferente). Foi substituída no gestor pela nova.
+- [DEDUÇÃO] Quem tem acesso à consola de uma VM consegue mudar passwords sem conhecer as antigas. Neste lab é aceitável (a consola é o VMware do anfitrião); numa organização, o acesso físico e às consolas tem de ser protegido.
+
+### 4. Outras ocorrências
+
+- [DECISÃO] Regra prática: ao ligar o lab, o OPNsense é sempre o primeiro; as outras VMs só depois de aparecer o menu na consola dele. Só as sessões sem VMs o dispensam.
+- [LIMITAÇÃO] A 17/12 não houve revisão dos alertas do Suricata (regra 3.2 da política de registo e monitorização): o Wazuh não foi ligado. A próxima revisão abrange o período desde 16/12/2026 11:13:15.
+
+### 5. Estado no fim
+
+- Linhas do guia fechadas: Claude outputs, R5, #134, Wazuh 5.0.0 (16/12); recuperar o acesso ao Servidor Vulnerável (17/12, com o desvio da secção 3.3).
+- Fica desbloqueada a investigação do lado do servidor (A2-c) e a verificação das atualizações automáticas no Servidor Vulnerável (risco #6).
+- Para o balanço 10.5: avaliar se a exposição parcial de uma credencial no chat ativa o gatilho da revisão da política de controlo de acesso e passwords.
+- Para o balanço 10.5: na revisão da política de controlo de acesso e passwords, decidir se a mudança de credenciais é feita só perante suspeita de compromisso ou também periodicamente, estabelecer o comprimento mínimo das passwords (16 ou 20 caracteres), definir um procedimento de verificação periódica da correspondência entre as credenciais guardadas no gestor e as configuradas nos sistemas, e rever a proteção da própria conta do gestor (password mestra exclusiva, autenticação de dois fatores, recuperação da conta).
+
 ## Screenshots 
 ### 2026-09-23
 
