@@ -81,6 +81,7 @@ Executa: **C** = Claude (prepara rascunhos e presta apoio) · **P** = Pedro (exe
 | ☐ | Resolver a incoerência entre as regras próprias Wazuh de nível 10 e a periodicidade semanal de revisão prevista na regra 3.2 | Política de registo e monitorização, §4 | Decisão escrita sobre o tratamento e a periodicidade aplicáveis às regras próprias de nível 10, coerentes com a política de monitorização |
 | ☐ | Decidir o destino da cópia cifrada da configuração do OPNsense (fora do repositório e de `claude/`) | #169; A.8.13 | Decidido com a R6 (disco externo) |
 | ☐ | Balanço 10.5: publicar em `scripts/` os scripts da deteção de silêncio (`lab-silencio.sh`, `lab-estado.sh`, `lab-canario.sh`, `lab-vigia-anfitriao.sh`), após revisão de segurança e comparação por hash com as cópias instaladas | #169; decisão A4 | Scripts revistos, sem segredos ou dados indevidos, publicados no repositório e hashes comparados com as versões instaladas |
+| ☐ | Balanço 10.5: decidir sobre as observações da reverificação #4 — (1) estado ou alerta de reposição no ramo do Docker; (2) ruído de um alerta de nível 12 por minuto com o Docker em baixo, e a descrição da 100042, que diz sempre "em 2 verificações"; (3) verificar se o envio de email do Wazuh está configurado; (4) verificar a rotação e o crescimento de `/var/log/dvwa-health.log` | #171; risco #4 | Decisão registada no balanço 10.5 para cada ponto |
 
 ## 3. Perguntas de controlo (em cada sessão)
 

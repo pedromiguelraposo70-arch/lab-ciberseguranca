@@ -11519,6 +11519,84 @@ Fora das seis decisões, ficou acordada a posição sobre o Ubuntu Desktop (ubun
 - Para o balanço 10.5: avaliar se a exposição parcial de uma credencial no chat ativa o gatilho da revisão da política de controlo de acesso e passwords.
 - Para o balanço 10.5: na revisão da política de controlo de acesso e passwords, decidir se a mudança de credenciais é feita só perante suspeita de compromisso ou também periodicamente, estabelecer o comprimento mínimo das passwords (16 ou 20 caracteres), definir um procedimento de verificação periódica da correspondência entre as credenciais guardadas no gestor e as configuradas nos sistemas, e rever a proteção da própria conta do gestor (password mestra exclusiva, autenticação de dois fatores, recuperação da conta).
 
+## Entrada #171 — Sessão de 18/12/2026: reverificação #4 (risco #4, DVWA) — o ramo de falha do Docker não gerava alerta; regra base 100040 corrigida e validada nas três camadas
+
+**Data:** 2026-12-18.
+
+**Fase:** 10, bloco 10.5 (reverificações).
+
+**Máquinas usadas:** anfitrião Linux Mint (terminal); OPNsense; Wazuh (SSH a partir do Windows 11); Servidor Vulnerável (SSH a partir do Windows 11); Windows 11 (PowerShell, Dashboard do Wazuh). Kali desligada.
+
+**Convenção:** a mesma da #155 a #170.
+
+**Objetivo:** reverificar o controlo de disponibilidade do DVWA criado na 9.4 (#124) e testar ao vivo o caminho de falha do Docker (`AVISO-DOCKER` / `FALHA-DOCKER`, regra 100042), que na 9.4 só tinha sido validado por sintaxe e raciocínio.
+
+---
+
+### 1. Início de sessão [FACTO]
+
+- **R5** (sem VMs ligadas): `/` 84,13% exato (7,0G livres); `/home` 69,87%; `/mnt/VMs` 72,75%. A `/` continua no nível de aviso, abaixo do nível de ação.
+- **Arranque:** OPNsense primeiro (pronto quando a consola mostra as interfaces e `login:`), depois Wazuh, Servidor Vulnerável e Windows 11. `lab-estado.sh operacional` às 09:46.
+- **Revisão dos alertas do Suricata** (regra 3.2), período 16/12/2026 11:13:15 → 18/12/2026 09:59:05, filtro `rule.groups:suricata`: **0 alertas**. Verificação de controlo no mesmo período com `rule.id:100210`: 49 alertas do canário (o último de 16/12 às 16:15:03; hoje a partir das 09:45). A cadeia Suricata → Wazuh estava a funcionar, por isso o zero é real.
+
+### 2. Parte 1 — leitura do controlo [FACTO]
+
+| Verificação | Resultado |
+|---|---|
+| Cron do root | `* * * * * /usr/local/sbin/dvwa-healthcheck.sh` |
+| Log do script | `OK dvwa http=302` de minuto a minuto |
+| Agente Wazuh | `<localfile>` para `/var/log/dvwa-health.log`; `wazuh-agent` ativo |
+| Docker | `docker` e `docker.socket` ativos; um só contentor (`dvwa`) |
+| Regras | 100040 (0), 100041 (10), 100042 (12), 100043 (5) presentes |
+| Script instalado vs. repositório | Hashes diferentes (`b029536f…` vs. `51177d6a…`); o ficheiro instalado foi reconstruído a partir da leitura (hash igual ao do servidor) e comparado: **o código é igual, só os comentários diferem** |
+
+[LIMITAÇÃO] Enquanto as duas cópias não forem iguais byte a byte, a comparação por hash entre o repositório e o servidor não serve para este script. O mesmo cuidado vale para a publicação dos scripts da deteção de silêncio, cujo critério é a comparação por hash.
+
+### 3. Parte 2 — teste do caminho de falha do Docker
+
+**3.1 Decisão prévia** [DECISÃO]
+Sem snapshot: a R1 aplica-se a alterações que não se desfaçam facilmente à mão, e parar e arrancar o Docker desfaz-se com um comando. Condição verificada: só existe o contentor `dvwa`. Risco aceite: possível inconsistência da base de dados do DVWA na paragem (probabilidade baixa; recuperação pelo "Create / Reset Database"). Critério de fecho: `docker` e `docker.socket` ativos e o DVWA a responder `302`.
+
+**3.2 Primeiro teste (12:37:50)** [FACTO]
+Parados o `docker.socket` e o `docker` (parar só o `docker` não chega: o socket voltaria a ativá-lo na consulta seguinte do script). Log: `12:37:01 OK`, `12:38:01 AVISO-DOCKER … verificacao=1`, `12:39:01 FALHA-DOCKER … em-2-verificacoes` e, a seguir, uma linha `FALHA-DOCKER` por minuto. O script comportou-se como desenhado.
+
+No Wazuh: **7 eventos `FALHA-DOCKER` no `archives.json` e 0 alertas 100042 no `alerts.json`.** Docker reposto às ~12:46 (serviços ativos, `dvwa` Up, `302`).
+
+**3.3 Causa** [FACTO]
+Com o `wazuh-logtest`, uma linha `OK dvwa` caía na 100040; a linha real `FALHA-DOCKER` das 12:46:02 era descodificada, mas **nenhuma regra a apanhava**. A regra base 100040 reconhecia as linhas só por `<match>dvwa</match>`, e as linhas `AVISO-DOCKER` e `FALHA-DOCKER` não contêm essa palavra. Para estas linhas, a 100042, filha da 100040, nunca era avaliada. Era um erro de desenho desde a 9.4: o ramo do Docker deixava rasto no servidor, mas não avisava ninguém.
+
+**3.4 Correção** [DECISÃO, FACTO]
+Opção escolhida: a 100040 passa a reconhecer as linhas **pela origem**, e não pelo texto. Assim cobre qualquer estado que o script escreva e deixa de apanhar registos de outras origens que mencionem "dvwa".
+- Cópia `local_rules.xml.bak-10.5`; o texto a substituir aparecia uma só vez.
+- `<match>dvwa</match>` → `<location>/var/log/dvwa-health.log</location>`. As regras 100041 a 100043 não mudaram.
+- `wazuh-analysisd -t`: código 0. Dono do ficheiro mantido (`wazuh:wazuh`).
+- `wazuh-logtest -l /var/log/dvwa-health.log`, **antes de reiniciar o manager**: `OK` → 100040 (0); `AVISO-DOCKER` → 100040 (0); `FALHA-DOCKER` → **100042 (12)**; `FALHA-DVWA` → 100041 (10); `RECUPERADO` → 100043 (5). Sem a origem, as mesmas linhas não ativam nenhuma destas regras.
+- Manager reiniciado às 13:54:49 (ativo desde 13:55:06).
+
+**3.5 Segundo teste (13:56:14)** [FACTO]
+Log: `13:56:01 OK`, `13:57:01 AVISO-DOCKER`, `13:58:01` a `14:01:01 FALHA-DOCKER`. Validação em três camadas:
+- `archives.json`: eventos `FALHA-DOCKER` recebidos;
+- `alerts.json`: alertas 100042, nível 12;
+- **Dashboard** (`rule.id:100042`): **4 resultados**, agente `servidor-vulneravel`, às 13:58:01, 13:59:01, 14:00:01 e 14:01:01.
+
+Docker reposto às 14:01:53: serviços ativos, `dvwa` Up, `302`. A deteção de silêncio manteve `OK` antes, durante e depois do reinício do manager.
+
+**3.6 Terceiro teste — ramo do DVWA com a regra nova (14:28:41)** [FACTO]
+Para não deixar os ramos `FALHA-DVWA` e `RECUPERADO` só validados por `wazuh-logtest`, repetiu-se a reprodução da 9.4: `apache2ctl stop` dentro do contentor. O contentor ficou `Up` e a página passou a `000`. Log: `14:29:01 FALHA-DVWA falhas-seguidas=1` e `14:30:01 FALHA-DVWA falhas-seguidas=2`. O script registou `RECUPERAR` (aviso de que ia reiniciar), executou `docker restart dvwa` e, às 14:30:11, registou `RECUPERADO docker restart dvwa com sucesso`, que gerou a regra 100043. Às `14:31:01`, `OK`; DVWA de novo a `302`, sem intervenção. `alerts.json`: 2 × 100041 e 1 × 100043. **Dashboard** (`rule.id:100041 or rule.id:100043`): 3 resultados, agente `servidor-vulneravel` — 14:29:01 e 14:30:01 (100041, nível 10) e 14:30:11 (100043, nível 5). Os três ramos do controlo ficam demonstrados ao vivo com a regra nova.
+
+### 4. Limitações
+
+- [LIMITAÇÃO] O ramo do Docker não tem linha nem alerta de reposição: quando o Docker volta, o script escreve só `OK`.
+- [DEDUÇÃO] Com o Docker em baixo, há um alerta de nível 12 por minuto. É útil num teste, mas numa falha longa torna-se ruído. A descrição da 100042 diz sempre "em 2 verificações", mesmo quando são mais.
+- [POR VERIFICAR] Os alertas 100042 trazem `"mail":true` (o nível 12 atinge o limiar de email do Wazuh). Não se verificou se o envio de email está configurado.
+- [POR VERIFICAR] O `/var/log/dvwa-health.log` tem linhas desde 14/10/2026, uma por minuto: possível falta de rotação.
+
+### 5. Estado no fim
+
+- Reverificação #4 concluída: o alerta do ramo do Docker estava em falta e ficou corrigido; com a regra nova, os ramos FALHA-DOCKER, FALHA-DVWA e RECUPERADO foram demonstrados ao vivo nas três camadas.
+- Para o balanço 10.5: rever o estado do risco #4 com este resultado (a mitigação só estava demonstrada no ramo do DVWA até hoje) e decidir sobre as observações da secção 4.
+- Reverificações em falta: #2 e #7.
+
 ## Screenshots 
 ### 2026-09-23
 
