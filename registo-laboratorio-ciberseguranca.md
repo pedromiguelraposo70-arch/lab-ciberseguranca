@@ -11597,6 +11597,58 @@ Para não deixar os ramos `FALHA-DVWA` e `RECUPERADO` só validados por `wazuh-l
 - Para o balanço 10.5: rever o estado do risco #4 com este resultado (a mitigação só estava demonstrada no ramo do DVWA até hoje) e decidir sobre as observações da secção 4.
 - Reverificações em falta: #2 e #7.
 
+## Entrada #172 — Sessão de 18/12/2026 (tarde): reverificação #2 (risco #2, deteção Kerberos) — regra 100010 reverificada ao vivo; 100011 e 100012 adiadas para a Fase 11 por a segmentação impedir o teste a partir da DMZ
+
+**Data:** 2026-12-18 (tarde).
+
+**Fase:** 10, bloco 10.5 (reverificações).
+
+**Máquinas usadas:** OPNsense; Wazuh; DC/Windows Server (`WIN-54OBK8B48L5`, lab.local, 192.168.10.1); Windows 11; Kali (DMZ, 192.168.50.10); Servidor Vulnerável. Ubuntu Desktop desligado.
+
+**Convenção:** a mesma da #155 a #171.
+
+**Objetivo:** reverificar as três regras Wazuh de deteção Kerberos criadas nas Fases 6 e 7 — 100010 (pedido de TGT, evento 4768), 100011 (Kerberoasting, evento 4769) e 100012 (AS-REP Roasting, evento 4768 sem pré-autenticação) — depois da atualização para a 4.14.11 (#06/12) e da alteração à regra base do DVWA feita na #171.
+
+---
+
+### 1. Estado das regras e das regras-mãe [FACTO]
+
+As três regras continuam no `local_rules.xml`: 100010 (nível 5, filha da regra de fábrica 60103), 100011 (nível 10, filha da 92651) e 100012 (nível 10, filha da 100010). As regras de fábrica de que dependem continuam presentes na 4.14.11: 60103 (nível 0, `0580-win-security_rules.xml`) e 92651 (nível 0, filha da 60106, `0840-win_event_channel.xml`). O agente do DC (`windows-server`, 003) ligou-se e ficou `Active`.
+
+### 2. Reverificação da regra 100010 com atividade legítima [FACTO]
+
+Para reverificar a cadeia sem executar um ataque, gerou-se atividade Kerberos legítima do domínio.
+
+**2.1 Correção de percurso — sessão local no Windows 11.** A sessão ativa no Windows 11 era de uma conta **local** (`desktop-78khhrf\pedro`), não do domínio. Uma conta local não pede tickets Kerberos (`klist` sem tickets), pelo que não gerava eventos 4768/4769. A rede estava correta (o DC respondia e o DNS resolvia `lab.local` para 192.168.10.1); a causa era apenas a conta da sessão.
+
+**2.2 Reposição da conta `uteste`.** Para gerar a autenticação usou-se a conta de domínio de teste `uteste`. A password tinha **expirado a 24/11/2026** (erro 1327 no `runas`). Foi reposta no DC (conta de teste, alteração legítima de administração), com confirmação de que a autenticação passou a ser aceite. A password não é registada.
+
+**2.3 Resultado.** A autenticação da `uteste` (via `runas`) gerou no DC um evento **4768** às 16:28:33 (cifra AES256). O Wazuh recebeu-o e a regra **100010** disparou às 16:28:34 (nível 5). No **Dashboard** (`rule.id:100010`, Last 24 hours): 6 resultados, agente `windows-server` — o da `uteste` e cinco da atividade normal do domínio ao longo da sessão. **A regra 100010 fica reverificada ao vivo nas três camadas, já com a regra base alterada na #171 ativa.**
+
+### 3. Regras 100011 e 100012 — não reverificadas nesta fase
+
+**3.1 Pré-condições presentes** [FACTO]: `svc_legacy` com `DoesNotRequirePreAuth = true` (alvo do AS-REP, 100012); `svc_sql` com SPN (alvo do Kerberoasting, 100011); `svc_sql` sem `msDS-SupportedEncryptionTypes` definido, pelo que o DC pode emitir um ticket RC4 (`0x17`) se este for pedido — a condição da 100011 é possível.
+
+**3.2 O teste não pôde ser executado a partir da posição atual da Kali** [FACTO]. A Kali está na DMZ (192.168.50.10). A tentativa de Kerberoasting a partir dali (impacket a contactar o DC) terminou em `Connection timed out`, tal como o teste de rede anterior (`nc` à porta 88). [DEDUÇÃO] A segmentação entre a DMZ e a LAN impediu **esta tentativa** de comunicação com o DC. Isto é uma constatação positiva sobre a separação de redes, mas **não demonstra** que a segmentação bloqueie todas as vias de ataque possíveis.
+
+**3.3 Decisão** [DECISÃO]. Ponderou-se mover a Kali temporariamente para a LAN (reproduzindo o cenário da #91). Foi **rejeitado**, por quatro razões: (1) a configuração "LAN" da Kali é a da UC (adaptador «Ciber», IP 192.168.10.10), e usá-la mistura a infraestrutura do lab com a do curso, que se tem mantido separada; (2) a troca de rede da Kali já causou erros repetidos (registo da rede da Kali); (3) mexer no adaptador obriga a rever os riscos #3 e #5; (4) desfazer a segmentação para forçar o teste contradiz o objetivo defensivo da fase. A reverificação das 100011 e 100012 fica como **trabalho da Fase 11**, associada à implementação do segmento próprio da Kali («LabKali»), que dará um caminho controlado para o teste sem misturar com a UC nem abrir a firewall. Não se alteraram regras de firewall nem adaptadores.
+
+### 4. Estado da reverificação #2
+
+| Regra | O que deteta | Estado |
+|---|---|---|
+| 100010 | Pedido de TGT (evento 4768) | Reverificada ao vivo, três camadas |
+| 100011 | Kerberoasting (evento 4769, RC4) | Não reverificada — adiada para a Fase 11 |
+| 100012 | AS-REP Roasting (evento 4768, sem pré-auth) | Não reverificada — adiada para a Fase 11 |
+
+A reverificação #2 fica **parcial**. A cadeia-base (agente do DC, descodificação dos eventos, regras-mãe de fábrica e a nossa 100010) está demonstrada ao vivo depois da atualização e da alteração da #171. As duas regras específicas de deteção de ataque ficam por reverificar, pela razão da secção 3.
+
+### 5. Para o balanço 10.5 e a Fase 11
+
+- [LIMITAÇÃO] A reverificação #2 não está completa; só a 100010 foi demonstrada.
+- Fase 11: implementar o segmento «LabKali» e, com ele, reverificar as 100011 e 100012 num caminho controlado.
+- Reverificações do 10.5 ainda em falta: **#7** (enumeração lenta).
+
 ## Screenshots 
 ### 2026-09-23
 
