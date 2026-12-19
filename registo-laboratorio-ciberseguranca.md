@@ -11649,6 +11649,64 @@ A reverificação #2 fica **parcial**. A cadeia-base (agente do DC, descodifica�
 - Fase 11: implementar o segmento «LabKali» e, com ele, reverificar as 100011 e 100012 num caminho controlado.
 - Reverificações do 10.5 ainda em falta: **#7** (enumeração lenta).
 
+## Entrada #173 — Sessão de 19/12/2026: reverificação #7 (risco #7, deteção de enumeração do AD) — tratamento decidido sem alterar regras; aceitação formal do risco residual da enumeração lenta
+
+**Data:** 2026-12-19.
+
+**Fase:** 10, bloco 10.5 (reverificações).
+
+**Máquinas usadas:** anfitrião Linux Mint (terminal); OPNsense; Wazuh (consulta às regras). Sem DC, Kali, Servidor Vulnerável nem Windows 11 na parte decisiva (a reverificação não repetiu o ataque).
+
+**Convenção:** a mesma da #155 a #172.
+
+**Objetivo:** reverificar o tratamento do risco #7 (deteção de enumeração do Active Directory). A regra 100021 foi validada na #120 para a enumeração **rápida**; a #120 deixou documentado que a enumeração **lenta** (abaixo de 200 leituras em 30 s) não é detetada. A reverificação #7 avalia o que fazer com essa lacuna, sem repetir o ataque.
+
+---
+
+### 1. Método
+
+A limitação técnica já estava demonstrada na #120 (prova de ponta a ponta da 100021 para a enumeração rápida; a lenta registada como limitação conhecida). Repetir o ataque agora não acrescentaria conhecimento e esbarraria nas mesmas barreiras da reverificação #2 (a Kali está na DMZ e não chega ao DC; executar o ataque está fora do que foi possível fazer nesta sessão). A reverificação #7 concentrou-se, por isso, na **decisão de tratamento**, sem executar ataques, sem alterar regras e sem mexer na rede.
+
+### 2. Estado atual das regras [FACTO]
+
+Confirmado nesta sessão por consulta ao `local_rules.xml` e ao ruleset de fábrica do Wazuh:
+- **100020** (base, nível 2, não alerta): evento 4662, `objectServer` DS, `accessMask` 0x10, conta que não termina em `$`; filha da regra de fábrica 60103.
+- **100021** (nível 10): `frequency=200`, `timeframe=30`, `ignore=120`; dispara quando a 100020 casa 200 vezes em 30 s pela mesma conta. Descrição: "Enumeração massiva do Active Directory (padrão BloodHound)".
+- **92652** e **92657** (fábrica, nível 6): são sobre logons NTLM / possível pass-the-hash, não sobre enumeração do AD. Disparam ao lado da recolha BloodHound por esta gerar um logon, dando o nome errado à técnica (observação original da #90). Não constituem uma deteção fiável de enumeração.
+
+### 3. Viabilidade de alargar a deteção à enumeração lenta [DEDUÇÃO]
+
+A 100021 baseia-se em **volume** (frequência numa janela de tempo). A enumeração lenta é desenhada para não fazer volume, pelo que qualquer afinação do limiar é uma troca entre apanhar a variante lenta e gerar falsos positivos:
+- **baixar o limiar** (ex.: 50 em 30 s) faria a regra disparar com administração legítima — a #120 mediu 134 eventos em trabalho de administração pesada;
+- **alargar a janela** (ex.: 200 numa hora) faria a administração legítima acumular eventos suficientes para disparar, e uma enumeração muito arrastada escaparia na mesma.
+
+Neste domínio pequeno, a folga entre o ataque (537) e a administração legítima (134) é de apenas cerca de 1,5 vezes. Não existe um limiar que distinga as duas com fiabilidade. Uma deteção fiável da variante lenta exigiria outra abordagem (correlação comportamental ou uma ferramenta de identidade dedicada), fora do âmbito do lab.
+
+### 4. Decisão de tratamento [DECISÃO]
+
+Aceitar formalmente o risco residual.
+- **Controlo existente:** deteção de enumeração rápida pela regra 100021 (critério demonstrado na #120).
+- **Limitação conhecida:** a enumeração lenta, abaixo de 200 eventos em 30 s, não é detetada por essa regra.
+- **Risco residual:** atividade de enumeração lenta pode passar sem alerta específico.
+- **Tratamento:** aceitar a limitação nesta fase, com justificação técnica (secção 3).
+- **Reavaliação:** Fase 11, considerando uma solução dedicada ou nova evidência que justifique afinar a regra.
+
+Aceitar o risco não significa que a deteção seja completa, nem que o controlo seja suficiente: significa preferir um controlo com comportamento conhecido a alargar o critério sem demonstrar que o custo em falsos positivos é aceitável. Não se alterou nenhuma regra do Wazuh.
+
+### 5. Atualização do risco #7
+
+No `registo-riscos.xlsx`, risco #7:
+- **nível:** mantém-se **Médio** (a probabilidade e o impacto que o sustentam não se alteraram; aceitar o risco não o reduz);
+- retira-se o qualificador **"provisório"** (a avaliação já não aguarda reverificação; a decisão de tratamento está tomada);
+- **tratamento:** "Aceitar o risco residual (enumeração lenta não detetada pela 100021); reavaliar na Fase 11";
+- nota de reverificação: #173.
+
+### 6. Estado no fim
+
+- Reverificação #7 concluída: tratamento decidido (aceitação do risco residual), sem alterar regras nem repetir o ataque.
+- Com isto, as três reverificações do 10.5 estão fechadas: #4 (concluída, #171), #2 (parcial, #172) e #7 (concluída por decisão de tratamento, #173).
+- Próximo: o balanço da Fase 10.
+
 ## Screenshots 
 ### 2026-09-23
 
