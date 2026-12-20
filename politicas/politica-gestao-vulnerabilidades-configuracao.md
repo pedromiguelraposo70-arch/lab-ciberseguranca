@@ -5,7 +5,7 @@
 **Dono da política:** Administração de sistemas
 **Revisão:** anual, ou após qualquer incidente relacionado com uma vulnerabilidade ou configuração insegura, uma vulnerabilidade grave identificada, ou uma alteração significativa da infraestrutura.
 
-**Histórico de revisões:** 2026-09-29 — acrescentadas 6 melhorias após revisão do Pedro: priorização por gravidade, periodicidade concreta do scanning, registo simples de vulnerabilidades/correções, reforço da revisão periódica de configuração, procedimento formal de exceção, e gatilhos adicionais de revisão da própria política.
+**Histórico de revisões:** 2026-09-29 — acrescentadas 6 melhorias após revisão do Pedro: priorização por gravidade, periodicidade concreta do scanning, registo simples de vulnerabilidades/correções, reforço da revisão periódica de configuração, procedimento formal de exceção, e gatilhos adicionais de revisão da própria política. · 2026-12-20 — balanço 10.5: secção «Estado no fecho da Fase 10» acrescentada (confronto das regras com a evidência da Fase 10); regras sem alteração.
 
 ## Princípio orientador
 
@@ -33,6 +33,18 @@ Aplica-se aos serviços com exposição de rede: FTP, Samba, MariaDB e Apache/DV
 ## 4. Exceção formal registada (risco aceite)
 
 As VMs do laboratório mantêm-se, por decisão consciente, sem atualizações de patch aplicadas — em contradição direta com a regra 3.2. Esta exceção existe apenas no ambiente de laboratório, para não enviesar os resultados das tarefas de ataque/deteção do próprio projeto — **nunca seria aceitável numa organização real**, onde o prazo de 30 dias da regra 3.2 se aplicaria sem exceção. Risco aceite formalmente na Sessão 8.3 (`declaracao-aplicabilidade-parcial.md`, controlo A.8.8), com origem documentada em `hardening-baseline.md`, ponto 9.
+
+## Estado no fecho da Fase 10 (balanço 10.5, 2026-12-20)
+
+Confronto das regras com a evidência da Fase 10. Regista o estado; não altera as regras nem toma decisões (as decisões ficam para as prioridades da Fase 11).
+
+| Regra | O que a Fase 10 mostrou | Tipo |
+|---|---|---|
+| 4. Exceção («as VMs do laboratório… sem atualizações») | No Servidor Vulnerável, o `unattended-upgrades` está ativo, sem instalações automáticas identificadas (19/12/2026, risco #6). A VM do Wazuh foi atualizada (#166) e tem atualizações automáticas de segurança (#169). O estado real não corresponde integralmente à descrição da exceção; não se conclui incumprimento antes de decidir o âmbito da exceção (Fase 11). | Divergência |
+| 4, face ao `hardening-baseline.md` | A exceção desta política abrange «as VMs do laboratório»; o ponto 9 do `hardening-baseline.md` lista só quatro VMs (o Wazuh não está entre elas). | Âmbito incoerente entre os dois documentos |
+| 3.3 Deteção de vulnerabilidades | Último scan na Entrada #126; próximo previsto por volta de 15/01/2027. Depois das alterações da Fase 10 (atualização do Wazuh, VMs da UC apagadas) não houve scan. Não se assume que estas alterações obrigam a um novo scan. | Por verificar |
+| 3.4 Testar antes de aplicar | Atualização do Wazuh testada com snapshot e revertida quando faltou espaço (#160). | Cumprimento demonstrado |
+| 3.5 Inventário de configuração | O Apache da porta 8080 do Servidor Vulnerável não está no inventário (#151). | Lacuna conhecida |
 
 ## 5. Responsabilidades
 

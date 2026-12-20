@@ -40,6 +40,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 
 **ausearch (pesquisa no registo do `auditd`)** — ferramenta que procura eventos no log do `auditd` por etiqueta (`-k`), programa (`-x`), utilizador ou hora (`-ts recent`), e com `-i` traduz os números para nomes. Pesquisar por programa em vez de por etiqueta foi o que desfez a dúvida da Entrada #121. (Entrada #121)
 
+**Autenticação multifator (MFA)** — exigir, além da password, um segundo elemento de outro tipo: algo que se tem (uma chave física, um telemóvel) ou algo que se é. Se a password for roubada, sozinha não chega. (regra 3.8; #174)
+
 **Autenticação por certificado (cliente)** — forma de provar a identidade a um serviço com um certificado digital e a respetiva chave privada, em vez de utilizador e password. No lab, os comandos de administração do indexer do Wazuh passaram a usar o certificado `admin.pem` (com `sudo`, porque a chave só é legível pelo administrador), depois de a password do `admin` falhar de forma intermitente. *Analogia:* em vez de dizer um código à porta, mostra-se um cartão de acesso. O certificado de administrador tem poderes totais: usa-se só em operações concretas. (Entrada #160)
 
 **Autoridade de certificação (CA)** — entidade que assina certificados, atestando que uma chave pública pertence a quem diz pertencer. Os browsers confiam nas CA que conhecem; uma CA desconhecida gera um aviso. No lab foi criada uma CA interna no OPNsense, não instalada nos postos: o aviso mantém-se e a confiança verifica-se pela impressão digital. (#156)
@@ -160,6 +162,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 
 **EventChannel** — formato de leitura de logs do Wazuh (`<log_format>eventchannel</log_format>`) usado para ler diretamente um canal de eventos do Windows (Event Log), em vez de um ficheiro de texto normal. No lab, usado para ligar o agente Wazuh ao canal `Microsoft-Windows-Sysmon/Operational`, onde o Sysmon escreve os seus eventos (Entradas #87-88).
 
+**Evento relevante** — evento que exige investigação ou correção, mas que não cumpre nenhum critério de incidente. Não é um «incidente pequeno»: é outra categoria. Exemplo: um controlo que falha sem ter sido explorado. (política de registo e monitorização, regra 3.10; #174)
+
 **Evidência** — informação que sustenta uma afirmação sobre o que foi feito ou sobre a eficácia de um controlo: por exemplo, uma saída de comando, um registo, um alerta, uma captura de ecrã ou um relatório datado. A evidência deve ser suficiente e adequada à afirmação; uma nota de que um controlo foi configurado não prova, por si só, que funciona. No lab, aplica-se a regra da Fase 10: não declarar um controlo eficaz sem evidência que o sustente. (Entradas #131 a #134)
 
 **Exceção ao risco** — autorização escrita para manter, durante um tempo limitado, um risco que pelos critérios devia ser tratado. Tem de ser autorizada por quem tem autoridade para isso, com justificação, limites e data de revisão, e revista nessa data; não se torna permanente por omissão. No lab: o risco #2 (Kerberoasting/AS-REP) é uma exceção didática. (Entradas #130, #133)
@@ -180,6 +184,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 
 **Framework** — estrutura de código já pronta que fornece ferramentas, regras e organização base para construir uma aplicação, em vez de se escrever tudo do zero (ex: ligação à base de dados, gestão de formulários, autenticação). Muitos frameworks já incluem prepared statements "de série", mas isso não impede um programador de escrever queries manuais e inseguras dentro deles. Exemplos: Laravel, Django, Express, Spring. O DVWA não usa framework — é PHP "cru", escrito propositadamente sem essa camada, para expor o mecanismo das vulnerabilidades sem abstrações escondidas.
 
+**Frase-passe (*passphrase*)** — palavra-passe formada por várias palavras ao acaso, mais fácil de memorizar e, com comprimento suficiente, difícil de adivinhar. Na política do lab, também com pelo menos 16 caracteres. (política de controlo de acesso e passwords, regra 3.2; #174)
+
 **FSMO (roles)** — cinco papéis especiais dentro de uma floresta/domínio do Active Directory (ex.: PDC Emulator, RID Master, Infrastructure Master) que só podem existir num único Controlador de Domínio de cada vez, para evitar conflitos em operações que não suportam múltiplas origens em simultâneo. No lab, como só existe um Controlador de Domínio, este detém automaticamente todas as FSMO roles (Entrada #67).
 
 **FTP (File Transfer Protocol; login anónimo)** — protocolo antigo para transferir ficheiros entre máquinas, porta 21. Envia tudo, incluindo passwords, sem cifra, por isso é considerado inseguro fora de laboratório. O *login anónimo* (`anonymous`) permite entrar sem conta real. No lab está permitido apenas em modo só de leitura, decisão da Entrada #104, e a escrita foi verificada na auditoria (Entrada #115). Ver também vsftpd.
@@ -189,6 +195,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 **Gestão da capacidade** — garantir que os recursos (disco, memória, rede) chegam para o que se precisa, agora e no futuro, com medição, limites e alertas. ISO 27001 A.8.6. No lab: as VMs pararam por falta de espaço (#120); a política de 26/10 fixou, por partição, três níveis — 80% (aviso), 85% (rever e registar) e 90% (reavaliar os riscos) —, que desencadeiam ações mas não impedem o disco de os ultrapassar. (Entradas #131 a #134)
 
 **Gestão de alterações (change management)** — controlar as mudanças em sistemas: o quê, porquê, quem, quando, e como se volta atrás. A ISO 27001 trata-a no A.8.32. No vídeo 3, a regra temporária da rede de visitantes teve estado inicial documentado, descrição com data, reversão e prova de que tudo voltou ao estado de partida (incluindo o contador de tabelas do OPNsense). (Entrada #128)
+
+**Gestor de passwords (cofre de credenciais)** — programa que guarda as passwords cifradas, protegidas por uma palavra-passe mestra. Concentra o risco: quem abre o cofre tem acesso a tudo, por isso a política exige palavra-passe mestra exclusiva, autenticação multifator e recuperação definida com antecedência. No lab, o Bitwarden; a verificação destes requisitos fica para a Fase 11. (regra 3.8; #174)
 
 **getST (impacket-getST)** — ferramenta do impacket que pede um Ticket de Serviço (TGS) para um SPN concreto e o guarda num ficheiro `.ccache`. Ao contrário do `GetUserSPNs`, que só encontra contas de utilizador normais, o `getST` aponta diretamente a um SPN indicado à mão — foi assim que, na Entrada #119, se obrigou o pedido do ticket da conta gMSA (`MSSQLSvc/sql02.lab.local:1433`), provando que qualquer utilizador autenticado consegue pedir o ticket, mesmo de uma gMSA; o que muda é que o conteúdo (cifra AES, password aleatória) não se consegue quebrar offline.
 
@@ -214,6 +222,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 
 **Histórico de configuração (OPNsense)** — registo, em *System → Configuration → History*, de cada gravação da configuração da firewall: data, autor (utilizador e endereço de origem) e o que mudou. No lab, registou uma gravação das definições do agente Wazuh (`/api/wazuhagent/settings/set`) a 25/11, atribuída a `root` a partir de `192.168.50.51`; não mostra quando o plugin foi instalado ou configurado pela primeira vez, nem por que interface entrou o pedido. Mostrou também que a alteração de 05/12 era automática (`(system)`, migração no arranque). É a prova que resta quando ninguém se lembra de uma alteração. (Entrada #159)
 
+**HOME_NET e EXTERNAL_NET (redes de um IDS)** — variáveis com que o Suricata identifica a rede protegida (`HOME_NET`) e a rede externa (`EXTERNAL_NET`). Algumas regras utilizam estas variáveis para determinar a que tráfego se aplicam. No lab, com a DMZ dentro da `HOME_NET`, a Kali não era considerada externa e várias regras web não se aplicavam aos ataques vindos dela; com a `HOME_NET` limitada à LAN, os testes de XSS e travessia de diretórios passaram a gerar alertas. (#167, #168)
+
 **HSTS (*HTTP Strict Transport Security*)** — instrução que um site dá ao browser para usar sempre HTTPS e não deixar ignorar erros de certificado. Com um certificado que o browser não reconhece, pode impedir o acesso. Mantido desligado na Web GUI do OPNsense. (#156)
 
 **HttpOnly (flag de cookie)** — definição que impede uma cookie de ser lida por JavaScript, protegendo contra roubo de sessão via XSS.
@@ -227,6 +237,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 **impacket** — conjunto de ferramentas em Python que implementam diretamente os protocolos de rede do Windows (SMB, Kerberos, etc.), sem precisar de um cliente Windows. Usado no lab através do script `GetUserSPNs.py`, que automatiza o pedido de Tickets de Serviço (TGS) para contas com SPN — o mecanismo central do Kerberoasting (Entrada #91).
 
 **Impressão digital (fingerprint)** — resumo curto e único de um certificado, calculado com uma função de hash (por exemplo, SHA-256). Comparar a impressão digital do certificado que o browser recebe com a obtida por uma via de confiança (no lab, a consola do OPNsense) confirma que o certificado apresentado é esse mesmo certificado. Não prova, por si só, que toda a ligação está livre de interferência. (#156)
+
+**Incidente (critérios de declaração no lab)** — evento que compromete, ou muito provavelmente compromete, a confidencialidade, a integridade ou a disponibilidade, e cumpre pelo menos um dos critérios C1 a C4 da regra 3.10: atividade maliciosa confirmada, credencial comprometida, perda de dados ou de serviço, possível violação de dados pessoais. Na dúvida, classifica-se como **incidente provisório** e reclassifica-se depois da triagem. Ver também Incidente significativo (NIS2). (#174)
 
 **Incidente significativo (NIS2)** — incidente que causa, ou pode causar, uma perturbação operacional grave ou um prejuízo financeiro grave, ou que afeta outras pessoas com danos materiais ou morais consideráveis. É a decisão que dispara as notificações da NIS2, e tem de ficar registada, nos dois sentidos (Entrada #116).
 
@@ -286,6 +298,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 
 **Nível de alerta / regra (Wazuh)** — cada alerta gerado pelo Wazuh corresponde a uma regra específica do seu ruleset, com um nível de severidade associado (de 0 a 15). O parâmetro `log_alert_level` do `ossec.conf` do manager define o nível mínimo a partir do qual um evento é mesmo registado como alerta. A Entrada #87 mostrou uma distinção importante: baixar este limiar não faz "nascer" alertas novos — só revela os que já existiam a níveis mais baixos; se não existe nenhuma regra que corresponda a um evento (ex.: um `whoami` genérico), esse evento nunca gera alerta, por mais baixo que o limiar seja.
 
+**Nível de prova (pontual, repetível, contínuo)** — escala usada no fecho da Fase 10 para dizer quanto um controlo está demonstrado: **1, pontual** (testado uma vez); **2, repetível** (um procedimento ou script volta a testar pelo mesmo método); **3, contínuo** (cadência, deteção de falhas e de silêncio, registo e tratamento). Sem controlo demonstrado, «—». A escala caracteriza a evidência recolhida, não garante a eficácia integral do controlo. Documentar um procedimento não equivale a aplicá-lo. (Declaração de Aplicabilidade; #174)
+
 **Nomes alternativos (SAN, *Subject Alternative Name*)** — lista, dentro do certificado, dos nomes e endereços IP para os quais ele é válido. Os browsers atuais verificam esta lista, não só o nome comum (CN). No lab: `OPNsense.localdomain` e `192.168.10.254`, sem o IP da DMZ, porque a gestão faz-se pela LAN. (#156)
 
 **Notificação de incidente (NIS2: etapas e prazos)** — no regime português, segundo duas fontes secundárias (artigos a confirmar no texto oficial): *alerta inicial* em 24 horas, *atualização* em 72 horas, *notificação do fim do impacto* em 24 horas depois de acabar, e *relatório final* em 30 dias úteis a contar dessa notificação. Os prazos de horas contam todos os dias, incluindo fins de semana (Entrada #116).
@@ -313,6 +327,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 **Pass-the-Hash** — técnica de movimento lateral que usa o hash de uma password (capturado ou extraído de uma máquina comprometida) para autenticar noutra máquina via NTLM, sem nunca precisar de saber a password em texto — o protocolo aceita o hash como prova de identidade da mesma forma que aceitaria a password real. Defesa principal: Credential Guard, desativar NTLM a favor de Kerberos onde possível, e nunca reutilizar a mesma conta de administrador local em várias máquinas (ver LAPS). Não executado neste lab (Fase 6.7) — decisão registada no roteiro do projeto.
 
 **PasswordNeverExpires (a password nunca expira)** — definição de uma conta do Active Directory que isenta a sua password da política de expiração. Numa conta de administração (ou de serviço com password fraca) é má prática, porque a password pode ficar anos igual. Na Sessão 9.5 impedia forçar a mudança no próximo login da `Administrator`, e foi desligada. (Entrada #125)
+
+**Pasta partilhada (VMware)** — pasta do anfitrião que o VMware disponibiliza dentro de uma VM. No lab, usada uma só vez, vazia e temporária (ativa até ao desligar da VM), para trazer do Wazuh as cópias instaladas dos scripts. A VM pode escrever na pasta: por isso não se partilha nenhuma pasta com outros dados. (#174)
 
 **Payload** — o conteúdo/texto enviado a uma aplicação para testar ou explorar o seu comportamento.
 
@@ -345,6 +361,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 **Redes privadas (RFC 1918)** — os intervalos de endereços reservados para redes internas, que não circulam na internet: `10.0.0.0/8`, `172.16.0.0/12` e `192.168.0.0/16`. Não são os únicos endereços "não-internet": há outros intervalos especiais (por exemplo `127.0.0.0/8`, `169.254.0.0/16`, `100.64.0.0/10`), e por isso o alias `NAO_INTERNET` do vídeo 3 tinha 9 redes e não 3. (Entrada #128)
 
 **Regra 3-2-1 (cópias de segurança)** — prática habitual para cópias: **3** cópias dos dados, em **2** suportes diferentes, **1** delas fora do local. Reduz o risco de perda por avaria de um disco, erro humano ou um ataque que atinja o local, mas não é uma garantia absoluta contra todos os cenários de perda. No lab ainda não é cumprida para as VMs (risco #8). Ver *Cópia de segurança*. (Entrada #134)
+
+**Regra 86601 (Wazuh)** — regra de fábrica do Wazuh que transforma um alerta do Suricata, recebido pelo agente do OPNsense, num alerta do Wazuh, com nível 3. Por ser de nível baixo, estes alertas são revistos em cada sessão por regra própria da política (regra 3.2). (#166, #169)
 
 **Regra com destino invertido (OPNsense)** — uma regra em que o destino é "tudo **menos** isto" (opção *Destination / Invert*, aparece como `! NOME`). Foi a forma de escrever "internet sim, interno não": destino invertido sobre o alias `NAO_INTERNET`. (Entrada #128)
 
@@ -442,6 +460,8 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 
 **Tautologia** — no contexto de SQL Injection, uma condição que é sempre verdadeira por estrutura (ex. `1=1`), independentemente dos dados reais.
 
+**Teste autorizado** — atividade do lab registada antes de começar, com origem, alvo, técnica e janela temporal. Só cobre o que cabe nesses limites; o que os exceder, ou o que causar perda de dados ou de serviço, é avaliado como qualquer outro evento. (regra 3.10; #174)
+
 **Teste controlado («o teste do teste»)** — falha provocada de propósito para confirmar que o teste a deteta. Exemplos no lab: uma porta sem serviço tem de dar UNKNOWN; uma expectativa invertida tem de dar FAIL. Fica separado dos resultados reais e fora do resumo. (#152, #153)
 
 **Teste de reposição** — repor de facto uma cópia de segurança para confirmar que os dados podem ser recuperados e que a reposição funciona como esperado. A existência de uma cópia não demonstra, por si só, que é possível recuperar os dados ou o serviço. "As cópias existem, mas nunca foram testadas" é um possível achado de auditoria. No lab: a reposição do Timeshift nunca foi testada. (Entradas #132, #134)
@@ -462,7 +482,11 @@ Termos técnicos usados ao longo do registo, explicados de forma simples. Atuali
 
 **uid e euid (utilizador real e utilizador efetivo)** — o `uid` é quem lançou o processo; o `euid` é com cujos privilégios ele corre. São iguais na maioria dos casos e diferem em programas `setuid` e no `sudo`. Para vigiar um utilizador, vigiar o `uid` apanha mais do que vigiar o `euid`. Com o `auid` formam o trio de identidades que o `auditd` regista: `auid` (quem entrou), `uid` (quem lançou), `euid` (com que poderes corre). (Entrada #121)
 
+**unattended-upgrades** — pacote do Ubuntu que instala atualizações automaticamente, incluindo as de segurança, sem intervenção manual; corre por tarefas agendadas do sistema, e não à mão. No Servidor Vulnerável estava ativo, apesar da decisão de não atualizar as VMs dos exercícios; não foram identificadas instalações automáticas. (risco #6; #174)
+
 **Validação de input** — verificar que aquilo que o utilizador envia é do tipo e formato esperados (ex.: confirmar que um ID é mesmo um número inteiro) antes de o usar. Teria evitado o SQL Injection em todos os níveis.
+
+**Verdadeiro positivo** — alerta que corresponde a atividade maliciosa real. É o contrário do falso positivo. Nos critérios do lab, um verdadeiro positivo que não esteja coberto por um teste autorizado é incidente (C1). (#174)
 
 **Violação de dados pessoais** — violação de segurança que provoca, de forma acidental ou ilícita, a destruição, perda, alteração, divulgação ou **acesso não autorizado** a dados pessoais (RGPD, artigo 4.º, n.º 12). Basta o acesso indevido, mesmo que nada se faça depois com os dados. Tem de ser sempre registada (artigo 33.º, n.º 5), e notificada à CNPD salvo se for improvável que resulte em risco para as pessoas.
 

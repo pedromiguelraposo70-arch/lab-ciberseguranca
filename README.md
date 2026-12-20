@@ -58,6 +58,7 @@ The project moves through **phases**. Full detail for every exercise (commands, 
 | 7 — Blue Team: detection, response and hardening | 2026-09-20 to 2026-09-25 | Detect, respond, harden — and put the remaining gaps in writing |
 | 8 — GRC: risk, compliance and audit | 2026-09-27 to 2026-10-01 | A written policy is not a control: it only becomes one once you verify the system follows it — and accepting a risk is a decision you put in writing |
 | 9 — Technical: closing what Phase 8 prioritized | 2026-10-06 to 2026-10-20 | Measure instead of assume: a control proven once is not proven forever, a test can show that a connection never existed, and a risk only drops when the condition behind it changes |
+| 10 — GRC with technique as proof | 2026-10-25 to 2026-12-20 | Say how much each control is actually proven — once, repeatably, or continuously — and never let a written rule pass for evidence |
 
 ### Phase 1 — Building the lab (2026-08-02)
 Lab built in VMware Workstation, on an isolated internal network (`192.168.10.0/24`) behind OPNsense: Kali (attacker), Vulnerable Server, and the router/firewall. DVWA installed via Docker on the Vulnerable Server, and the first exploitation exercise (SQL Injection, Low) completed successfully.
@@ -142,3 +143,17 @@ Back to hands-on work, with Phase 8's prioritized list as the programme: every s
 Gaps that stay on the record: a world-writable upload folder and an anonymous Samba share still to be re-checked, the Suricata → Wazuh integration, slow AD enumeration, and the attacker VM still sharing a network segment with a training exercise from another course — all scheduled for Phase 10.
 
 Consolidation guide at `guias-estudo/guia-estudo-fase9-tecnica-fechar-prioridades.md`.
+
+### Phase 10 — GRC with technique as proof (completed, 2026-10-25 to 2026-12-20)
+The goal moved from "proven once" to "proven again, by the same method" — and to saying, for each control, how far the proof actually goes.
+
+- **Capacity and snapshots** — measured before touching anything, then approved a snapshot, backup and capacity policy rule by rule. A snapshot is not a backup: it sits on the same disk. The policy's stop condition (a minimum of free space) later halted a Wazuh upgrade, which was then reverted.
+- **Least privilege on the file services** — anonymous FTP and the guest Samba share were closed, the world-writable folders fixed, and the result checked from the attacker VM. Investigation and fix were kept in separate sessions.
+- **From manual tests to a repeatable audit script** — three refusals tested by hand, then turned into a Bash script with PASS / FAIL / UNKNOWN results. UNKNOWN never counts as PASS, and the script tests itself with two deliberate failures.
+- **A documented deviation** — the attacker's own network segment was created but not put into use: a technical obstacle with no clear way around it, and the decision not to force the plan, with the reason written down. The firewall's management certificates, whose private keys had been exposed, were replaced by new ones signed by a new internal CA.
+- **The detection chain, end to end** — Suricata alerts now reach Wazuh, web rules detect XSS and path traversal coming from the DMZ once the IDS "home network" was set to the LAN only, and a canary checks every five minutes that the chain is still alive (silence detection). SQL injection without a semicolon still goes undetected.
+- **Re-checks and review** — a failure branch of the DVWA health check had never alerted since it was built, and was fixed; slow AD enumeration stays a formally accepted residual risk. The review added incident-declaration criteria, published the silence-detection scripts from the installed copies (matching hashes), and gave each of the 17 controls in the Statement of Applicability its level of proof: none reaches continuous monitoring.
+
+Gaps that stay on the record: no independent backup of the VMs yet (a time-limited exception, until 31/03/2027), the new incident criteria and review rules documented but not yet applied, email alerting not verified, and the firewall management still listening on every interface — all candidates for Phase 11.
+
+Consolidation guide at `guias-estudo/guia-estudo-fase10-grc-prova-repetivel.md`.

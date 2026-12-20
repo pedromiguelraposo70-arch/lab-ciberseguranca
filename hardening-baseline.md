@@ -19,8 +19,11 @@ Ponto 7.5 da Fase 7 (Blue Team: Deteção e Resposta) — juntar num só documen
 9. ✅ Gestão de patches (decisão consciente) — **registado em 2026-09-25**
 10. 🟡 Segmentação de rede — Kali na DMZ (OPNsense, OPT1) — **implementada e provada em 2026-10-16/18, parcial** (Entrada #127)
 11. 🟡 Serviços de ficheiros do Servidor Vulnerável (FTP e Samba) — **implementado e validado em 2026-11-04, parcial** (Entrada #149)
+12. ✅ Certificado da página de gestão do OPNsense (CA interna) — **implementado e verificado em 2026-11-23** (Entrada #156)
 
 **Nota (revisão de 2026-10-20):** os pontos 1 a 7 foram verificados ao vivo pela última vez a 2026-09-25 (Sessão 7.5). Desde então, a Fase 9 mudou a rede (Kali na DMZ) e acrescentou regras de deteção; as notas "Atualização (revisão de 2026-10-20)" em cada ponto dizem o que deixou de ser verdade. Reverificação ao vivo dos pontos 1 a 7 prevista para a Fase 10.
+
+**Atualização (balanço 10.5, 2026-12-20):** pontos 4 e 5 verificados ao vivo nos blocos 10.4 e 10.5 (#166 a #169, #171); ponto 11 reverificado a 15/12/2026, pela auditoria em duas partes (A4, #169); pontos 1 a 3, 6 e 7 sem verificação ao vivo desde 2026-09-25. Estas atualizações usam evidência das entradas indicadas; não são uma verificação nova feita a 20/12.
 
 ---
 
@@ -104,6 +107,8 @@ Processo vivo, ligado à interface correta (`em1`, LAN). O campo `STARTED` mostr
 
 **Lição consolidada:** para este serviço específico, já confirmado que "o ícone mostra a correr" não é prova suficiente — a única confirmação fiável é um processo vivo visto diretamente por shell, ou um alerta novo e real gerado por um teste de tráfego.
 
+
+**Atualização (balanço 10.5, 2026-12-20):** alertas ligados ao Wazuh pelo agente do OPNsense (#166); conjuntos de regras web ativos (#167); rede de casa (`HOME_NET`) só a LAN, com o XSS e a travessia de diretórios vindos da DMZ detetados (#168). O pedido de injeção de SQL sem ponto e vírgula não gerou alerta (risco #12). O Suricata continua só na interface LAN (risco #13). Deteção de silêncio pelo canário: verificador com OK a 15/12/2026 (#169).
 ---
 
 ## 5. Wazuh (SIEM/HIDS — agentes, regras próprias)
@@ -139,6 +144,8 @@ sudo /var/ossec/bin/agent_control -l
 
 **Lição consolidada:** ao contrário do Suricata (ponto 4), onde "Disconnected"/processo morto era sinal real de falha, aqui a mesma palavra ("Disconnected") pode significar duas coisas completamente diferentes — máquina desligada (normal, sem ação necessária) ou agente com problema numa máquina ligada (falha real, ver Entradas #87/#99). Nunca assumir qual das duas é, sem confirmar primeiro se a VM está mesmo de pé.
 
+
+**Atualização (balanço 10.5, 2026-12-20):** Wazuh 4.14.11 (#166); agente do OPNsense acrescentado (#166); regra 100040 corrigida, porque o ramo de falha do Docker nunca alertava (#171); regras da deteção de silêncio 100200 a 100204 e canário 100210 (#166). As 20 regras próprias estão publicadas em `regras-wazuh/local_rules.xml`, com hash igual ao da versão instalada (20/12/2026). A lista de regras acima é a de 2026-09-25.
 ---
 
 ## 6. LLMNR / NBT-NS / mDNS desligados
@@ -231,6 +238,8 @@ Nenhuma **gMSA** (group Managed Service Account — conta de serviço com passwo
 
 **Lição já aprendida que reforça esta decisão:** uma correção pontual já feita e confirmada (a exceção de porta 80 do ponto 1, corrigida pela primeira vez na Entrada #92) tinha revertido sozinha até 2026-09-25, sem ninguém a editar essa regra deliberadamente — a hipótese mais provável é uma reversão de snapshot da VM do OPNsense. Isto é independente da decisão de não atualizar (é sobre uma regra de firewall, não sobre patches), mas reforça o princípio geral: mesmo estados já verificados como corretos podem reverter sem aviso entre sessões, e só se descobre voltando a testar.
 
+
+**Atualização (balanço 10.5, 2026-12-20):** no Servidor Vulnerável, o `unattended-upgrades` está ativo (verificação de 19/12/2026, risco #6): a decisão não está a ser cumprida por inteiro, sem instalações automáticas identificadas. A Kali, o Windows 11 e o DC ficam por verificar (Fase 11).
 ---
 
 ## 10. Segmentação de rede — Kali na DMZ (OPNsense, OPT1)
@@ -254,6 +263,8 @@ Nenhuma **gMSA** (group Managed Service Account — conta de serviço com passwo
 
 **Lição consolidada:** bloquear não é conter — numa firewall com estado, depois de uma regra de bloqueio é preciso cortar as ligações já abertas (*Firewall → Diagnostics → States*).
 
+
+**Atualização (balanço 10.5, 2026-12-20):** a regra da UC «tudo menos a LAN» foi retirada e a `vuln-srv-01` apagada (#165): a limitação «DMZ partilhada» deixou de existir. A gestão e o SSH do OPNsense estão à escuta em todas as interfaces (#162); a 19/12/2026, por consulta às regras, a OPT1 só tem a regra da 9.7. Restringir a gestão e o SSH à LAN: por decidir (Fase 11).
 ---
 
 ## 11. Serviços de ficheiros do Servidor Vulnerável (FTP e Samba)
@@ -280,3 +291,21 @@ Nenhuma **gMSA** (group Managed Service Account — conta de serviço com passwo
 **Como reverificar:** a partir da Kali, `ftp 192.168.10.101` com a `testftp` (`pwd`, `mkdir` na raiz, `cd /srv/ftp/upload`, `put` em `upload/`), com a `pedro` e com `anonymous`; `smbclient //192.168.10.101/publico -N`. No servidor, `stat` das quatro pastas e `testparm` da `publico`. Candidato ao teste repetível da 10.2.
 
 **Lição consolidada:** uma alteração tecnicamente bem-sucedida pode produzir efeitos secundários não previstos; a validação verifica também o que depende do controlo alterado (princípio 12 da Fase 10).
+
+**Atualização (balanço 10.5, 2026-12-20):** reverificado a 15/12/2026 com a auditoria em duas partes (A4, #169).
+
+---
+
+## 12. Certificado da página de gestão do OPNsense (CA interna)
+
+**Estado:** ✅ Implementado e verificado em 2026-11-23 (Entrada #156; risco #11 encerrado, condição extinta).
+
+**O que é:** uma CA interna nova e um certificado de servidor assinado por ela, gerados no próprio OPNsense, para a página de gestão (Web GUI). Os dois certificados autoassinados antigos, cujas chaves privadas estavam expostas, foram removidos da configuração ativa.
+
+**Provado (Entrada #156):** impressão digital do certificado igual no browser e na consola.
+
+**Não coberto (limitações):** as chaves SSH do anfitrião ficaram fora do âmbito (o risco #11 referia só os certificados da Web GUI); a gestão continua à escuta em todas as interfaces (ponto 10).
+
+**Como reverificar:** comparar a impressão digital HTTPS mostrada na consola do OPNsense com a do certificado no browser.
+
+**Lição consolidada:** um certificado cuja chave privada foi exposta troca-se e remove-se; deixar de o usar não chega.

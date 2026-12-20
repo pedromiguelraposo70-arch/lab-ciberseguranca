@@ -1,0 +1,172 @@
+<!-- Local rules -->
+<!-- Regras próprias do laboratório de cibersegurança -->
+
+<group name="local,windows,active_directory,kerberos,">
+  <rule id="100010" level="5">
+    <if_sid>60103</if_sid>
+    <field name="win.system.eventID">^4768$</field>
+    <description>Kerberos: Pedido de TGT (Authentication Service Request) - Evento 4768</description>
+    <mitre>
+      <id>T1558.004</id>
+    </mitre>
+    <group>kerberos_tgt,authentication_success,</group>
+  </rule>
+  <rule id="100011" level="10">
+    <if_sid>92651</if_sid>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.ticketEncryptionType">^0x17$</field>
+    <field name="win.eventdata.serviceName" negate="yes">\$$</field>
+    <description>Kerberoasting: Pedido de TGS (Service Ticket) com encriptacao RC4 para conta de servico - possivel extracao de hash para cracking offline</description>
+    <mitre>
+      <id>T1558.003</id>
+    </mitre>
+    <group>kerberoasting,credential_access,</group>
+  </rule>
+  <rule id="100012" level="10">
+    <if_sid>100010</if_sid>
+    <field name="win.system.eventID">^4768$</field>
+    <field name="win.eventdata.preAuthType">^0$</field>
+    <field name="win.eventdata.targetUserName" negate="yes">\$$</field>
+    <description>AS-REP Roasting: Pedido de TGT sem pre-autenticacao (Pre-Authentication Type 0) para conta de utilizador - possivel extracao de hash AS-REP para cracking offline</description>
+    <mitre>
+      <id>T1558.004</id>
+    </mitre>
+    <group>as_rep_roasting,credential_access,</group>
+  </rule>
+</group>
+
+<group name="local,web,">
+  <rule id="100013" level="12">
+    <if_sid>31100</if_sid>
+    <url>?cmd=|&amp;cmd=|?exec=|&amp;exec=|?command=|&amp;command=</url>
+    <description>Possivel Remote Code Execution via web shell - pedido HTTP com parametro de execucao de comandos (cmd=/exec=/command=)</description>
+    <mitre>
+      <id>T1505.003</id>
+    </mitre>
+    <group>web_shell,command_and_control,</group>
+  </rule>
+</group>
+
+<group name="windows,active_directory,ad_enumeration,">
+
+  <rule id="100020" level="2">
+    <if_sid>60103</if_sid>
+    <field name="win.system.eventID">^4662$</field>
+    <field name="win.eventdata.objectServer">^DS$</field>
+    <field name="win.eventdata.accessMask">^0x10$</field>
+    <field name="win.eventdata.subjectUserName" negate="yes">\$$</field>
+    <description>Leitura de propriedades de objeto do AD por conta que não é de máquina (base de correlação, sem alerta)</description>
+  </rule>
+
+  <rule id="100021" level="10" frequency="200" timeframe="30" ignore="120">
+    <if_matched_sid>100020</if_matched_sid>
+    <same_field>win.eventdata.subjectUserName</same_field>
+    <description>Enumeração massiva do Active Directory (padrão BloodHound): 200 ou mais leituras de objetos do AD em 30 segundos pela mesma conta</description>
+    <mitre>
+      <id>T1087.002</id>
+      <id>T1069.002</id>
+      <id>T1482</id>
+    </mitre>
+  </rule>
+
+</group>
+
+<group name="auditd,linux,lab93,">
+  <rule id="100030" level="3">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^cmd_utilizador$</field>
+    <description>auditd: comando executado por utilizador com login: $(audit.exe) (auid $(audit.auid))</description>
+  </rule>
+  <rule id="100031" level="10">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^cmd_www$</field>
+    <description>auditd: servidor web (www-data) executou um programa: $(audit.exe) (padrao de Command Injection / webshell)</description>
+    <mitre><id>T1059.004</id><id>T1505.003</id></mitre>
+  </rule>
+  <rule id="100032" level="8">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^identidade$</field>
+    <description>auditd: alteracao a ficheiro de identidade ou privilegios (passwd, shadow, sudoers)</description>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+</group>
+
+<group name="auditd,linux,lab93,">
+  <rule id="100033" level="10">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^shadow_access$</field>
+    <field name="audit.exe" negate="yes">^/usr/bin/sudo$|^/usr/sbin/sshd$|^/usr/sbin/cron$|^/var/ossec/bin/wazuh-modulesd$</field>
+    <description>auditd: leitura do /etc/shadow por programa que nao e autenticador: $(audit.exe) (auid $(audit.auid))</description>
+    <mitre>
+      <id>T1003.008</id>
+    </mitre>
+  </rule>
+</group>
+
+<group name="dvwa,disponibilidade,lab94,">
+
+  <rule id="100040" level="0">
+    <location>/var/log/dvwa-health.log</location>
+    <description>Healthcheck do DVWA (linha de base, nao alerta)</description>
+  </rule>
+
+  <rule id="100041" level="10">
+    <if_sid>100040</if_sid>
+    <match>FALHA-DVWA</match>
+    <description>DVWA indisponivel (porta 80 nao responde) no Servidor Vulneravel</description>
+  </rule>
+
+  <rule id="100042" level="12">
+    <if_sid>100040</if_sid>
+    <match>FALHA-DOCKER</match>
+    <description>Sem comunicacao com o Docker em 2 verificacoes no Servidor Vulneravel (recuperacao nao garantida)</description>
+  </rule>
+
+  <rule id="100043" level="5">
+    <if_sid>100040</if_sid>
+    <match>RECUPERADO</match>
+    <description>DVWA recuperado automaticamente (docker restart com sucesso)</description>
+  </rule>
+
+</group>
+
+<group name="lab,canario,">
+  <rule id="100210" level="3">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id">^2024364$</field>
+    <field name="src_ip">^192.168.10.30$</field>
+    <field name="http.http_user_agent">LAB-CANARIO-SILENCIO-v1</field>
+    <description>LAB canario: alerta do Suricata recebido (cadeia Suricata-Wazuh operacional)</description>
+  </rule>
+</group>
+
+<group name="lab,silencio,">
+  <rule id="100200" level="0">
+    <program_name>lab-silencio</program_name>
+    <description>Deteção de silêncio: registo do verificador</description>
+  </rule>
+
+  <rule id="100201" level="10">
+    <if_sid>100200</if_sid>
+    <match>AVISO camada=1</match>
+    <description>Silêncio: agente do OPNsense sem comunicação com o Wazuh</description>
+  </rule>
+
+  <rule id="100202" level="10">
+    <if_sid>100200</if_sid>
+    <match>AVISO camada=2</match>
+    <description>Silêncio: canário do Suricata não chegou ao Wazuh em 15 min</description>
+  </rule>
+
+  <rule id="100203" level="8">
+    <if_sid>100200</if_sid>
+    <match>AVISO estado-desconhecido</match>
+    <description>Deteção de silêncio: estado do lab não declarado (guestinfo)</description>
+  </rule>
+
+  <rule id="100204" level="8">
+    <if_sid>100200</if_sid>
+    <match>ERRO consulta</match>
+    <description>Deteção de silêncio: o verificador não conseguiu consultar o Indexer</description>
+  </rule>
+</group>

@@ -2,7 +2,26 @@
 
 **Estado:** Sessão 7.4 (Fase 7 — Blue Team). Construído a partir de um incidente real simulado no lab (Entrada #104), não escrito em teoria pura — cada fase tem uma checklist genérica reutilizável, seguida de como foi aplicada em concreto neste caso.
 
-**Como usar este documento:** da próxima vez que houver um incidente a tratar a sério (real ou simulado) no laboratório, percorre as seis fases pela ordem (mais a Fase 2b, sempre que o incidente possa obrigar a notificar uma autoridade), usa as checklists genéricas como ponto de partida, e regista o que aconteceu de concreto tal como a secção "Aplicação — Entrada #104" faz aqui. Um playbook que nunca foi testado contra um caso real não vale nada — este já foi.
+**Como usar este documento:** da próxima vez que houver um incidente a tratar a sério (real ou simulado) no laboratório, começa pela Fase 0 (classificar o evento) e, se for incidente, percorre as seis fases pela ordem (mais a Fase 2b, sempre que o incidente possa obrigar a notificar uma autoridade), usa as checklists genéricas como ponto de partida, e regista o que aconteceu de concreto tal como a secção "Aplicação — Entrada #104" faz aqui. Um playbook que nunca foi testado contra um caso real não vale nada — este já foi (Fases 1 a 6 na Entrada #104, e a Fase 3 de novo na #127; a Fase 2b só num exercício hipotético, na #116; a Fase 0 e o ponto das credenciais da Fase 3 ainda não).
+
+**Histórico de revisões:** 2026-12-20 — balanço 10.5: Fase 0 (classificar o evento; critérios na regra 3.10 da política de registo e monitorização) e ponto sobre credencial comprometida na checklist da Fase 3. Ambos documentados, ainda não testados num caso do lab.
+
+---
+
+## Fase 0 — Classificar o evento
+
+*Acrescentada no balanço 10.5 (20/12/2026). Os critérios estão na regra 3.10 da política de registo e monitorização; aqui fica a ordem de aplicação.*
+
+**Checklist genérica, por esta ordem:**
+1. **Teste autorizado?** Se a atividade cabe **integralmente** nos limites registados antes de começar (origem, alvo, técnica, janela), regista-se como teste autorizado. **Ainda assim, avaliam-se o C2, o C3 e o C4** (passos 3 a 5): a autorização não exclui um incidente. O que exceda os limites é um evento independente e é avaliado por todos os critérios, a partir do passo 2.
+2. **Falso positivo?** Se o alerta for triado e explicado sem atividade maliciosa, regista-se essa classificação **para o alerta**. Se houver outro evento observável associado (por exemplo, uma falha de serviço), esse evento é avaliado separadamente pelos critérios.
+3. **Envolve dados pessoais?** Se houver uma possível violação, é **incidente (C4)**: segue-se para a Fase 1 e para a Fase 2b.
+4. **Envolve uma credencial exposta?** Se é válida ou não se consegue confirmar, é **incidente (C2)**: segue-se para a Fase 1 e aplica-se o ponto das credenciais da Fase 3. Se é comprovadamente inválida em todos os sistemas relevantes e não reutilizada, é evento relevante: documentam-se os dois factos.
+5. **Há atividade maliciosa confirmada (C1) ou perda de dados ou de serviço (C3)?** Se sim, é **incidente**: segue-se para a Fase 1.
+6. **Nenhum dos anteriores, mas exige investigação ou correção?** É **evento relevante**: regista-se e trata-se fora do playbook.
+7. **Na dúvida** em qualquer passo: incidente provisório. Segue-se para a Fase 1 e reclassifica-se depois da triagem.
+
+**Registar sempre a classificação:** quem classificou, data e hora, categoria, fundamento, evidências consideradas e eventuais reclassificações com o respetivo fundamento.
 
 ---
 
@@ -55,6 +74,7 @@ Evento expandido no Dashboard confirmou `data.srcip: 192.168.10.10` (Kali), `dat
 - **Testar sempre que a conteção funcionou de facto** — não assumir que uma regra aplicada é uma regra eficaz.
 - **Bloquear não chega — cortar também as ligações já abertas.** Numa firewall com estado (como o OPNsense), uma regra nova só se aplica a ligações novas; as que já estão na tabela de estados continuam. Depois de bloquear: apagar os estados entre a origem e o destino em causa (OPNsense: *Firewall → Diagnostics → States*), só esses, e confirmar que o tráfego parou (Entrada #127).
 - **Capturar a evidência no momento** (screenshots do Live View e da tabela de estados): o OPNsense mostra o nome da regra na altura em que a página é vista; se a regra mudar ou for apagada, os registos antigos perdem ou trocam a etiqueta.
+- **Credencial comprometida (C2):** trocar a credencial de imediato, terminar as sessões abertas com ela e confirmar que a alteração ficou feita. Verificar nos registos de autenticação se houve utilizações não autorizadas desde o momento da exposição até à contenção efetiva da credencial. Cada utilização encontrada é triada como evento independente. Fundamento: regra 3.6 da política de passwords. Se algum destes passos não for tecnicamente possível (por exemplo, sessões que não se conseguem terminar ou registos sem o detalhe necessário), regista-se a limitação e aplica-se uma medida de contenção alternativa adequada ao sistema e ao risco, como desativar a conta ou bloquear o respetivo acesso na rede. Numa conta de serviço, identificam-se primeiro os serviços que dependem dela e planeia-se a mudança de credencial de modo a evitar uma indisponibilidade não planeada (C3). Se a contenção exigir uma interrupção imediata para evitar maior comprometimento, essa necessidade é ponderada e a indisponibilidade resultante é registada e avaliada pelos critérios C3.
 
 **Aplicação — Entrada #104:**
 Primeira tentativa: regra de bloqueio no OPNsense (Firewall → LAN), `Block` de `192.168.10.10` para `192.168.10.101`. **Falhou** — confirmado com um novo `curl` (ainda com `200 OK`) e depois com o Live View do OPNsense, que não mostrou nenhuma entrada de log para esse tráfego. Causa: o Kali e o Servidor Vulnerável estão no mesmo segmento L2 da VMware ("Ciber", um LAN Segment) e na mesma sub-rede `/24` — tráfego entre eles nunca atravessa o gateway, por isso uma regra na interface LAN do OPNsense não tem qualquer efeito. **Lição-chave para reutilizar:** uma regra de firewall de rede só protege tráfego que efetivamente passa pelo dispositivo — hosts no mesmo segmento/sub-rede comunicam diretamente entre si, sem verificação no meio.

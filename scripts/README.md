@@ -55,4 +55,29 @@ O script da Kali verifica os controlos do Servidor Vulnerável; a cadeia de dete
 - **Parte 1 — Kali:** `sha256sum ~/auditoria-v2.sh` — tem de dar `bbff9a09258e5bc3fae876b06cd891bf4195942882a1318a88dc23900caf8a21` (a cópia `scripts/auditoria-lab-v2.sh` deste repositório) — e depois `~/auditoria-v2.sh`.
 - **Parte 2 — Wazuh**, com o lab em estado operacional há pelo menos 15 minutos: `sudo /usr/local/bin/lab-silencio.sh` e depois `sudo tail -n 2 /var/log/lab-silencio.log`. Esperado: `OK camada=1 camada=2 canarios=N`.
 
-**Limitações:** nos 15 minutos seguintes à passagem ao estado operacional, o verificador fica em espera; verifica só o percurso do canário, não todos os eventos. **A parte 2 depende de scripts instalados localmente (verificador da deteção de silêncio) que ainda não estão publicados neste repositório**: o conteúdo público não chega, por si só, para reproduzir a auditoria completa. A prova de 15/12/2026 (#169) demonstra a execução bem-sucedida nessa sessão, não a reprodutibilidade a partir do repositório.
+**Limitações:** nos 15 minutos seguintes à passagem ao estado operacional, o verificador fica em espera; verifica só o percurso do canário, não todos os eventos. **A parte 2 depende de scripts instalados localmente (verificador da deteção de silêncio) que ainda não estão publicados neste repositório**: o conteúdo público não chega, por si só, para reproduzir a auditoria completa. A prova de 15/12/2026 (#169) demonstra a execução bem-sucedida nessa sessão, não a reprodutibilidade a partir do repositório. *(Atualização 20/12/2026: os scripts foram publicados; ver a secção «Deteção de silêncio» abaixo. A prova de 15/12 continua a ser a última demonstração de funcionamento.)*
+
+### Deteção de silêncio (bloco 10.4): `scripts/silencio/` e `regras-wazuh/`
+
+Publicado a 20/12/2026 (balanço 10.5). Os ficheiros do Wazuh foram copiados das versões instaladas na VM e comparados por SHA-256 com os originais, calculados na própria VM: são iguais byte a byte. Os do anfitrião são os ficheiros que estão a correr (atalhos em `~/bin`).
+
+| Ficheiro | Onde corre | SHA-256 |
+|---|---|---|
+| `scripts/silencio/lab-canario.sh` | Wazuh, `/usr/local/bin/`, cron do root de 5 em 5 min | `659722bc40269bc6969ad8457d3e0afd6556c76d22795953accce205dd642007` |
+| `scripts/silencio/lab-silencio.sh` | Wazuh, `/usr/local/bin/`, cron do root (2-59/5) | `e68d1156184bd13026a4aa93074156df50c6a3c9b02ce4307f4b4488d09a0909` |
+| `scripts/silencio/cron-lab-silencio` | Wazuh, `/etc/cron.d/lab-silencio` | `4259fe25abbc34b839600fe387748d900792dd8dc8833a65e8bb640f1ff7adfa` |
+| `scripts/silencio/lab-estado.sh` | anfitrião, `~/bin/` (atalho) | `55a6854f3e03721cf05bb4bb6ee0108fc48167dcd90c51541d873b92bd2e8e5c` |
+| `scripts/silencio/lab-vigia-anfitriao.sh` | anfitrião, `~/bin/` (atalho) | `a32871d7d428f0319a374fa4570ce0d0cff93ab6fae8884da1e1667e493634c3` |
+| `regras-wazuh/local_rules.xml` | Wazuh, `/var/ossec/etc/rules/` | `599f89eae28a019d6413ea4611b7526cf5da283736f39be6fc23a77e08c309d7` |
+
+**Três estados distintos:**
+- **Publicado:** os seis ficheiros estão neste repositório desde 20/12/2026.
+- **Íntegro:** o hash é igual ao instalado, verificado a 20/12/2026. Uma alteração posterior na VM ou no anfitrião deixa de corresponder a estes hashes. Para confirmar, repete-se o `sha256sum` no sítio onde o ficheiro corre.
+- **Funcionamento demonstrado:** a última prova é de 15/12/2026 (#169), com `OK camada=1 camada=2 canarios=3`. A publicação e a igualdade dos hashes não são uma nova demonstração.
+
+**Sobre o `local_rules.xml`:** contém as 20 regras próprias do laboratório, de várias áreas: Kerberos, enumeração do AD, auditd, DVWA e deteção de silêncio (100200 a 100204 e 100210). Publicar o ficheiro não significa que todas as regras tenham sido testadas ou demonstradas. O estado de cada uma está no diário e no registo de riscos.
+
+**Limitações:**
+- Não está publicado o bloco `<localfile>` do `ossec.conf` que faz o Wazuh ler `/var/log/lab-silencio.log` (resumido na #166).
+- A reprodução noutro ambiente exige também os certificados do indexer, o ID do agente do OPNsense (005) e as variáveis guestinfo do VMware, que dependem da instalação.
+- Os restantes rascunhos e os testes feitos fora do lab continuam em `claude/silencio/` e não são publicados.

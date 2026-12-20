@@ -58,6 +58,7 @@ O projeto avança por **fases**. O detalhe completo de cada exercício (comandos
 | 7 — Blue Team: deteção, resposta e hardening | 2026-09-20 a 2026-09-25 | Detetar, responder e endurecer — e assumir por escrito as lacunas que ficam |
 | 8 — GRC: risco, conformidade e auditoria | 2026-09-27 a 2026-10-01 | Uma política escrita não é um controlo: só o é quando se verifica que o sistema a cumpre — e aceitar um risco é uma decisão que se escreve |
 | 9 — Técnica: fechar o que a Fase 8 priorizou | 2026-10-06 a 2026-10-20 | Medir em vez de supor: um controlo provado uma vez não fica provado para sempre, um teste pode mostrar que uma ligação nunca existiu, e um risco só baixa quando muda a condição que o origina |
+| 10 — GRC com a técnica como prova | 2026-10-25 a 2026-12-20 | Dizer até onde cada controlo está provado — uma vez, de forma repetível ou contínua — e nunca deixar uma regra escrita passar por evidência |
 
 ### Fase 1 — Montagem do laboratório (2026-08-02)
 Laboratório montado no VMware Workstation, numa rede interna isolada (`192.168.10.0/24`) atrás do OPNsense: Kali (atacante), Servidor Vulnerável e router/firewall. DVWA instalado em Docker no Servidor Vulnerável, e primeiro exercício de exploração (SQL Injection, nível Low) realizado com sucesso.
@@ -142,3 +143,17 @@ De volta à prática, com a lista priorizada da Fase 8 como programa: cada sess�
 Lacunas que ficam no registo: uma pasta de upload com escrita para todos e uma partilha Samba anónima por reverificar, a integração Suricata → Wazuh, a enumeração lenta do AD, e a VM atacante ainda a partilhar a rede com uma unidade curricular — tudo agendado para a Fase 10.
 
 Guia de consolidação em `guias-estudo/guia-estudo-fase9-tecnica-fechar-prioridades.md`.
+
+### Fase 10 — GRC com a técnica como prova (concluída, 2026-10-25 a 2026-12-20)
+O objetivo passou de "provado uma vez" para "provado de novo, pelo mesmo método" — e para dizer, em cada controlo, até onde vai a prova.
+
+- **Capacidade e snapshots** — medir antes de mexer, e depois aprovar, regra a regra, uma política de snapshots, cópias e capacidade. Um snapshot não é uma cópia de segurança: está no mesmo disco. A condição de paragem da política (um mínimo de espaço livre) travou mais tarde uma atualização do Wazuh, que foi revertida.
+- **Menor privilégio nos serviços de ficheiros** — o FTP anónimo e a partilha Samba de convidado foram fechados, as pastas com escrita para todos corrigidas, e o resultado verificado a partir da VM atacante. Investigação e correção ficaram em sessões separadas.
+- **Dos testes à mão a um script de auditoria repetível** — três recusas testadas à mão e depois transformadas num script Bash com resultados PASS / FAIL / UNKNOWN. Um UNKNOWN nunca conta como PASS, e o script testa-se a si próprio com duas falhas provocadas.
+- **Um desvio documentado** — o segmento de rede próprio do atacante foi criado, mas não ficou em uso: um impedimento técnico sem via clara e a decisão de não forçar o plano, com a razão escrita. Os certificados da página de gestão da firewall foram substituídos por novos, assinados por uma CA interna nova, depois de as respetivas chaves privadas terem sido expostas.
+- **A cadeia de deteção, de ponta a ponta** — os alertas do Suricata chegam agora ao Wazuh; as regras web detetam o XSS e a travessia de diretórios vindos da DMZ, depois de a "rede de casa" do IDS passar a ser só a LAN; e um canário confirma, de 5 em 5 minutos, que a cadeia continua viva (deteção de silêncio). A injeção de SQL sem ponto e vírgula continua sem deteção.
+- **Reverificações e balanço** — um ramo de falha da verificação de saúde do DVWA nunca tinha alertado desde que foi criado, e foi corrigido; a enumeração lenta do AD fica como risco residual aceite formalmente. O balanço acrescentou critérios de declaração de incidentes, publicou os scripts da deteção de silêncio a partir das cópias instaladas (hashes iguais) e deu a cada um dos 17 controlos da Declaração de Aplicabilidade o seu nível de prova: nenhum chega à monitorização contínua.
+
+Lacunas que ficam no registo: ainda sem cópia independente das VMs (exceção com prazo, até 31/03/2027), os novos critérios de incidente e regras de revisão documentados mas ainda não aplicados, o envio de alertas por email por verificar, e a gestão da firewall ainda à escuta em todas as interfaces — tudo candidato à Fase 11.
+
+Guia de consolidação em `guias-estudo/guia-estudo-fase10-grc-prova-repetivel.md`.

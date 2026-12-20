@@ -1,0 +1,3 @@
+# Deteção de silêncio (10.4, marco 6) — instalado 12/12/2026
+*/5 * * * * root /usr/local/bin/lab-canario.sh
+2-59/5 * * * * root /usr/local/bin/lab-silencio.sh

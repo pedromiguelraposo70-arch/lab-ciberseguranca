@@ -11707,6 +11707,123 @@ No `registo-riscos.xlsx`, risco #7:
 - Com isto, as três reverificações do 10.5 estão fechadas: #4 (concluída, #171), #2 (parcial, #172) e #7 (concluída por decisão de tratamento, #173).
 - Próximo: o balanço da Fase 10.
 
+---
+
+## Entrada #174 — Sessões de 19 e 20/12/2026: balanço da Fase 10 (bloco 10.5) — riscos revistos, critérios de incidente, scripts do silêncio publicados e nível de prova de cada controlo
+
+**Data:** 2026-12-19 e 2026-12-20.
+
+**Fase:** 10, bloco 10.5 (balanço).
+
+**Máquinas usadas:** anfitrião Linux Mint (terminal, gestor de ficheiros, VMware); a 19/12, Servidor Vulnerável (SSH, só leitura) e OPNsense (consulta às regras, só leitura); a 20/12, OPNsense e Wazuh, só para recolher as cópias instaladas dos scripts. Sem DC, Kali nem Windows 11.
+
+**Convenção:** a mesma da #155 a #173. Regra da sessão (Pedro, 20/12): não transformar documentação em evidência técnica; distinguir sempre o que está implementado, o que foi testado e o que está efetivamente demonstrado.
+
+**Objetivo:** fechar as pendências do balanço da Fase 10, aplicar a checklist de fecho às 15 categorias de documentos e aprovar as prioridades da Fase 11, antes do commit único.
+
+---
+
+### 1. Registo de riscos (19/12) [FACTO]
+
+- **#6 (VMs sem patch):** verificação ao vivo no Servidor Vulnerável (só leitura): o `unattended-upgrades` está instalado e ativo, o que diverge da decisão de não atualizar as VMs dos exercícios — a decisão não está a ser cumprida por inteiro. Sem instalações automáticas identificadas (registo do `unattended-upgrades` de 01/11 a 18/12 sem instalações; últimas atualizações APT em julho e agosto de 2026). A VM foi instalada a 18/07/2026, antes do início do lab (02/08), o que explica as atualizações de julho. Médio (P2×I2) mantido. A decisão sobre o `unattended-upgrades` e a verificação da Kali, do Windows 11 e do DC ficam para a Fase 11.
+- **#8 (VMs sem cópia):** exceção renovada (não é aceitação definitiva). Termina quando a R6 estiver implementada e validada; senão a 31/03/2027; se a Fase 11 encerrar antes, é reavaliada no fecho. Timeshift verificado a 19/12 (`timeshift --list`): duas cópias (17 e 19/12), 65,4 GB livres — protege o anfitrião, não as VMs. Alto (P2×I3) mantido.
+- **#9 (capacidade):** análise da evolução da capacidade: `/` estável perto de 84%; `/home` (de cerca de 90% para 71%) e `/mnt/VMs` (de cerca de 95% para 72%) desceram por libertações pontuais, não por estabilização. Alto (P3×I2) mantido. A 20/12, o gatilho da coluna N foi corrigido (apontava para uma pendência encerrada): passa a seguir os limiares da R5, em percentagem exata: acima de 90%, reavaliação imediata do risco; acima de 85%, revisão dos snapshots e das retenções, com reavaliação do risco se essa revisão não repuser a margem; fora destes casos, na próxima revisão da política de snapshots.
+- **#10 (alertas recebidos, sem revisão sistemática):** probabilidade reavaliada — a revisão dos alertas do Suricata em cada sessão foi feita a 16 e 18/12; a 17/12 não foi feita, porque o Wazuh não foi ligado (dependência operacional, distinta da dependência de uma só pessoa). Alto (P2×I3) mantido. As lacunas A2 e A3 passam para riscos próprios.
+- **#12 (novo, A2):** cobertura insuficiente das assinaturas nos pedidos de injeção de SQL testados: nos dois pedidos `UNION SELECT` da #168, a regra 2006446 gerou alerta com ponto e vírgula depois do `SELECT` e não gerou sem ele. A cobertura de outras variantes não foi avaliada. Alto (P2×I3); I3 é consequência potencial, não incidente.
+- **#13 (novo, A3):** visibilidade de rede incompleta por cobertura das interfaces do Suricata. Médio (P2×I2): lacuna de visibilidade, não uma abertura adicional de acesso aos ativos. O fluxo Kali → Servidor Vulnerável já existe e é permitido pela OPT1, e é monitorizado; a WAN não tem regras de entrada.
+- Sobreposição verificada: #1 (ataque possível), #13 (tráfego não visto), #12 (alerta não gerado) e #10 (alerta não revisto) são quatro pontos distintos da mesma cadeia.
+
+### 2. Políticas e playbook (20/12) [FACTO]
+
+- **Política de controlo de acesso e passwords:** troca por suspeita ou evidência de compromisso, não por calendário (3.6); verificação periódica das credenciais críticas guardadas, com precauções contra bloqueio de contas (3.7); proteção do cofre de credenciais (3.8); exceção da secção 4 alargada à 3.6 (contas de serviço do lab). A verificação do Bitwarden real fica para a Fase 11.
+- **Critérios de declaração de incidentes (A.5.25):** regra 3.10 na política de registo e monitorização (quatro categorias: teste autorizado, falso positivo, evento relevante, incidente; critérios C1 a C4; incidente provisório na dúvida; registo obrigatório de cada classificação) e Fase 0 no playbook. No playbook, ponto novo na Fase 3 para credenciais comprometidas, com contenção alternativa quando um passo não é possível. A frase sobre o playbook testado passa a delimitar o que foi testado: Fases 1 a 6 na #104, Fase 3 de novo na #127, Fase 2b só em exercício hipotético (#116). **Documentado, não aplicado a nenhum caso.**
+- **Regra 3.2:** as regras próprias do lab (100000 a 100299) de nível 10 ou superior passam a ser revistas em cada sessão (resolve a incoerência com a revisão semanal do nível 7–11). Níveis inalterados. **Documentado, não demonstrado.**
+- **Política de snapshots, cópias e capacidade:** revisão obrigatória (fecho da Fase 10 e primeira limpeza de snapshots). Regras sem alteração; secção 7 nova com a aplicação de cada regra na Fase 10. R1 aplicada com um desvio (#170, falha de execução); R2/R3 demonstradas quanto à verificação antes da remoção; R4 demonstrada como travão (#160); R6 não implementada; **restauro não testado**. Exceção da UC01486 encerrada (VMs apagadas, #165).
+- **Política de gestão de vulnerabilidades e configuração:** secção nova com o estado no fecho da Fase 10, sem alterar as regras: divergência na exceção da secção 4 (`unattended-upgrades` no Servidor Vulnerável; atualizações automáticas no Wazuh), âmbito da exceção incoerente com o `hardening-baseline.md`, scan depois das alterações da Fase 10 por verificar, inventário sem o Apache da porta 8080. As decisões ficam para a Fase 11.
+
+### 3. Scripts da deteção de silêncio publicados (20/12) [FACTO]
+
+- Fonte: as cópias **instaladas** no Wazuh, e não os rascunhos de `claude/`. Recolhidas por uma pasta partilhada temporária do VMware (só uma pasta vazia, ativa até ao desligar da VM), com os hashes calculados na própria VM.
+- Publicados em `scripts/silencio/` (`lab-silencio.sh`, `lab-canario.sh`, `cron-lab-silencio`, `lab-estado.sh`, `lab-vigia-anfitriao.sh`) e `regras-wazuh/local_rules.xml` (as 20 regras próprias do lab). Os seis hashes coincidem com os das versões instaladas. Os dois scripts do anfitrião foram movidos (sem duplicados) e os atalhos em `~/bin` refeitos.
+- Os rascunhos de `lab-silencio.sh` e `lab-canario.sh` têm o mesmo código das versões publicadas, diferindo nos comentários e na formatação. A regra 100210 está integrada no `local_rules.xml` publicado, com as 20 regras próprias do lab.
+- `scripts/README.md`: três estados distintos — publicado, íntegro (hash) e funcionamento demonstrado (última prova a 15/12, #169). A publicação não é uma nova demonstração.
+- A pasta `claude/silencio/` foi mantida como histórico privado dos testes de 09 a 12/12, com um `NOTA.md` que identifica as versões de referência, os rascunhos e as limitações dos testes antigos. A adaptação dos testes às versões publicadas fica como candidata à Fase 11.
+
+### 4. Pendências do balanço decididas (20/12) [DECISÃO]
+
+- **Observações da reverificação #4 (DVWA):** as quatro passam para a Fase 11 — (1) deteção da reposição do Docker sem linha de registo nem alerta; (2) alerta de nível 12 por minuto durante uma falha prolongada, e descrição da regra 100042, que afirma sempre «em 2 verificações»; (3) envio de email por verificar (o campo `"mail":true` não prova envio nem entrega; até lá não se assume notificação automática); (4) rotação do `dvwa-health.log`. Risco #4 inalterado.
+
+### 5. Nível de prova de cada controlo [DECISÃO]
+
+Nova secção na Declaração de Aplicabilidade: para cada um dos 17 controlos, o estado, o nível de prova (1 pontual, 2 repetível, 3 contínuo, «—» sem controlo demonstrado), a base e o que falta. Nenhum controlo fica no nível 3; o percurso do canário (Suricata → Wazuh) tem características de nível 3 como capacidade específica, sem elevar o A.8.15 nem o A.8.16. A.5.9 (inventário) e A.8.6 (capacidade) passam a 🟡 Parcial, com o estado anterior preservado.
+
+### 6. O que sabemos agora sobre o risco que não sabíamos antes [DEDUÇÃO]
+
+- Vários controlos estavam mais escritos do que demonstrados: a Fase 10 deixa isso dito controlo a controlo, em vez de o esconder num estado único.
+- A verificação repetível (nível 2) existe para o controlo de acesso ao FTP e ao Samba, para a gestão da capacidade, para a configuração do FTP e do Samba, para o registo e para a monitorização. Os restantes controlos ficam em prova pontual ou sem controlo demonstrado.
+- **O que este balanço não prova:** que as regras novas (3.2 alargada, 3.10, Fase 0, ponto das credenciais) funcionam na prática; que existe notificação automática; que as VMs se recuperam a partir de uma cópia.
+
+### 7. Lab vs. organização real
+
+| Aspeto | No lab | Numa organização | Porque é diferente |
+|---|---|---|---|
+| Quem decide e quem revê | Uma pessoa decide; a análise é apoiada por duas IAs, sem revisão independente | Dono do risco aprova; revisão independente (auditoria interna, segunda linha) | Não há segregação de funções no lab |
+| Critérios de incidente | Regra 3.10 e Fase 0, documentadas, não aplicadas | Critérios testados em exercícios e ligados às obrigações de notificação | Sem incidentes reais nem exercícios formais no lab |
+| Nível de prova dos controlos | Tabela na SoA, pela evidência do diário | Evidência recolhida segundo a natureza e a cadência de cada controlo, com registo e revisão adequados | Sem equipa nem cadência automática abrangente da recolha e revisão da evidência (a deteção de silêncio cobre só o percurso do canário) |
+| Cópias de segurança | Snapshots no mesmo disco; R6 por executar | Cópias independentes, fora do local, com testes de reposição periódicos | Falta de suporte físico no lab |
+
+**O que a diferença muda na conclusão:** no lab, o nível de prova assenta numa só pessoa e na disponibilidade das VMs. Numa organização, seria necessário assegurar responsabilidades definidas e revisão adequada, sem confundir a evidência repetível do nível 2 com a evidência contínua do nível 3.
+
+### 8. Consequência para a organização
+
+Uma organização que classifica os controlos só como «implementado» ou «não implementado» esconde a diferença entre uma regra escrita, um teste feito uma vez e uma verificação que se repete. Ao dizer o nível de prova de cada controlo, a gestão sabe onde a confiança assenta em evidência e onde assenta em documentação. As decisões deste balanço — critérios de incidente, revisão por sessão e exceção temporária do risco #8 — só produzem os efeitos pretendidos depois de aplicadas ou, no caso da exceção, acompanhadas e reavaliadas nos termos definidos. Até lá, são decisões documentadas, não prova de redução efetiva do risco.
+
+**Domínios:** ISO/IEC 27001:2022 cláusulas 6.1.3 (tratamento de risco) e 9.3 (revisão pela gestão, por analogia); Anexo A: A.5.9, A.5.17, A.5.25, A.8.6, A.8.8, A.8.13, A.8.15, A.8.16; ISO/IEC 27005 (tratamento e aceitação do risco); NIS2, art. 21.º (gestão de risco) e art. 23.º (notificação de incidentes).
+
+### 9. Checklist de fecho de fase (20/12/2026) [FACTO]
+
+Aplicada às 15 categorias do `checklist-fecho-de-fase.md`, um documento de cada vez, com revisão e aprovação antes de passar ao seguinte. Nas células de data e estado do `MAPA-DO-PROJETO.md` substituiu-se o valor (decisão do Pedro: o mapa é um retrato do estado; o histórico fica no git e nesta entrada); no resto, só acréscimos datados.
+
+| # | Documento | Resultado |
+|---|---|---|
+| 1 | Registo | Esta entrada |
+| 2 | Guias de estudo | `guia-estudo-fase10-grc-prova-repetivel.md`, com o «Estado de compreensão» aprovado pelo Pedro |
+| 3 | READMEs | Linha do tempo e secção da Fase 10, nas duas línguas |
+| 4 | `MAPA-DO-PROJETO.md` | Atualizado; referências dos screenshots não reverificadas (🟡) |
+| 5 | Glossário | 12 termos novos; os termos da Fase 9 em falta confirmados presentes |
+| 6 | Registo de riscos | #6, #8, #9, #10 revistos; #12 e #13 novos |
+| 7 | Declaração de Aplicabilidade | Nível de prova dos 17 controlos; A.5.9 e A.8.6 a 🟡 |
+| 8 | Mapa MITRE | Linhas 1 e 3 a 🟢 parcial; linha 8 mantida 🔴; falta a linha T1046 (pendente desde a Fase 9) |
+| 9 | Tabela-resumo de ataques | Coluna «Estado atual» atualizada |
+| 10 | `hardening-baseline.md` | Ponto 12 novo; nota de verificação ao vivo por ponto |
+| 11 | `analise-rede/` | Ficha da Fase 10; `topologia-base.md` atualizada com evidência das entradas |
+| 12 | Políticas | As quatro revistas; regras sem alteração na de vulnerabilidades |
+| 13 | Playbook | Fase 0 e ponto das credenciais (documentados, não testados) |
+| 14 | Scripts | Deteção de silêncio publicada; `regras-wazuh/` |
+| 15 | Proposta da fase seguinte | `planeamento-fase11-grc.md` (prioridades aprovadas) e a lista da secção 10 |
+
+### 10. O que a Fase 11 reverifica
+
+- Recuperação: restauro do snapshot mantido do OPNsense; a R6 com teste de reposição, depois de adquirido o suporte.
+- As regras novas da Fase 10 aplicadas a um caso: regra 3.10 e Fase 0, regra 3.2 alargada, ponto das credenciais da Fase 3.
+- O envio de email do Wazuh (configuração e entrega) e a rotação do `dvwa-health.log` (observações 3 e 4 da #171).
+- As atualizações automáticas na Kali, no Windows 11 e no DC (risco #6).
+- O Bitwarden real: palavra-passe mestra, MFA e recuperação (regra 3.8), verificado pelo Pedro sem revelar credenciais.
+- As regras 100011 e 100012, se o segmento LabKali for viável.
+- Os pontos 1 a 3, 6 e 7 do `hardening-baseline.md`, sem verificação ao vivo desde 25/09/2026.
+- As referências dos screenshots.
+
+Além das reverificações, a Fase 11 recebe melhorias e decisões que não são reverificações: as observações 1 e 2 da #171 (linha e alerta de reposição do Docker; frequência e descrição da regra 100042) e a decisão sobre o `unattended-upgrades` e o âmbito da exceção da política de vulnerabilidades. Prioridades completas, critério de ordenação e registo de alterações: `planeamento-fase11-grc.md`.
+
+### 11. Estado no fim
+
+- Pendências do balanço 10.5 analisadas e encaminhadas; no guia, dez itens marcados (oito ☑ e dois ☑ Parcial) e 13 ☐ transitam para as prioridades da Fase 11.
+- Checklist de fecho aplicada às 15 categorias.
+- Commit único no fim do balanço (decisão do Pedro), depois de confirmar que o registo tem as Entradas #1 a #174, sem saltos.
+- **Fase 10 concluída** (Entradas #131 a #174).
+
+**English summary:** On 19 and 20 December 2026 the lab closed the Phase 10 review. Six risks were reassessed or created (#6, #8, #9, #10, and the new #12 and #13). The access and password policy, the logging and monitoring policy (incident declaration criteria and per-session review of the lab's own level ≥10 rules) and the snapshot policy were revised, and the incident playbook gained a classification phase. The new incident-classification criteria are documented but have not yet been applied to a real incident, and the expanded per-session review rule for the lab's own level ≥10 rules has not yet been demonstrated in operation. The snapshot policy was applied during Phase 10, with its status and limitations recorded. The silence-detection scripts and the Wazuh custom rules were published from the installed copies, with matching hashes. Each of the 17 controls in the Statement of Applicability now states its level of proof; none reaches continuous monitoring. The phase-closure checklist was applied to all 15 document categories, and the Phase 11 priorities were approved in `planeamento-fase11-grc.md`.
+
 ## Screenshots 
 ### 2026-09-23
 

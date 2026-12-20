@@ -3,9 +3,9 @@
 **Âmbito:** o laboratório (o anfitrião Linux Mint e as VMs do lab). As VMs das unidades curriculares (`vuln-srv-01` e, temporariamente, `wazuh-uc01486`) têm tratamento próprio — ver secção 5.
 **Data de aprovação:** 2026-10-26 (Sessão 10.0.3, Entrada #133), regra a regra, pelo Pedro.
 **Dono da política:** o Pedro, como responsável pelo laboratório.
-**Revisão:** no fecho da Fase 10, ou depois da primeira operação de limpeza de snapshots, ou se um limite da R5 for ultrapassado.
-**Última revisão:** 16/12/2026: R5 — critério de contagem (ultrapassar, em percentagem exata), medição exata perto de um limiar e registo das VMs ligadas. Anterior: 25/11/2026 (#157): suporte da R6 decidido, por adquirir. Anterior: 17/11/2026 (#155), desencadeada pela ultrapassagem do limite de 90% da R5 na `/mnt/VMs` (95,53%, 16/11): acrescentadas a R8 e a exceção temporária das VMs da UC01486; achados sem alteração de regras: R7 em alterações revertidas, Timeshift fora das definições, alinhamento do texto da R5.
-**Estado:** em vigor. **R6 por executar** — suporte decidido a 25/11/2026 (disco externo de 512 GB, USB 3), por adquirir e com capacidade por validar; exceção temporária ao risco #8 (#157); e **não se afirma que exista uma cópia independente**.
+**Revisão:** no fecho da Fase 10, ou depois da primeira operação de limpeza de snapshots, ou se um limite da R5 for ultrapassado. *(Gatilhos cumpridos: fecho da Fase 10 e primeira limpeza de snapshots, #169; revisão feita a 20/12/2026.)* **Próxima revisão:** o que acontecer primeiro: fecho da Fase 11; 31/03/2027 (fim da exceção do risco #8); execução da R6; ou ultrapassagem do nível de 90% da R5 (o nível de reavaliação), sem prejuízo das ações já previstas para os 80% e os 85%.
+**Última revisão:** 20/12/2026 (balanço 10.5): confronto de cada regra com a Fase 10 (secção 7); exceção da UC01486 encerrada; exceção do risco #8 renovada até 31/03/2027; regras sem alteração. Anterior: 16/12/2026: R5 — critério de contagem (ultrapassar, em percentagem exata), medição exata perto de um limiar e registo das VMs ligadas. Anterior: 25/11/2026 (#157): suporte da R6 decidido, por adquirir. Anterior: 17/11/2026 (#155), desencadeada pela ultrapassagem do limite de 90% da R5 na `/mnt/VMs` (95,53%, 16/11): acrescentadas a R8 e a exceção temporária das VMs da UC01486; achados sem alteração de regras: R7 em alterações revertidas, Timeshift fora das definições, alinhamento do texto da R5.
+**Estado:** em vigor. **R6 por executar** — suporte decidido a 25/11/2026 (disco externo de 512 GB, USB 3), por adquirir e com capacidade por validar; exceção temporária ao risco #8 (#157); e **não se afirma que exista uma cópia independente**. No balanço 10.5, a exceção do risco #8 foi renovada até 31/03/2027 (mesma data no `registo-riscos.xlsx`).
 **Base:** Entradas #131 e #132 (medições de 25/10/2026) e proposta da Fase 10 (bloco 10.0).
 
 ## 1. Objetivo
@@ -88,8 +88,8 @@ Garantir que o lab **se consegue recuperar** depois de uma alteração ou de uma
 ## 5. Exceções
 
 - Um snapshot pode manter-se além do previsto se for o **único ponto de recuperação** de uma VM sem cópia independente. Fica escrito o motivo e uma data-limite de reavaliação; a exceção não se torna permanente por omissão.
-- A VM da UC (`vuln-srv-01`) fica **fora** desta política: só se toca nela sem prejudicar a UC.
-- **Exceção temporária — VMs da UC01486** (`vuln-srv-01` e `wazuh-uc01486`; aprovada pelo Pedro a 16/11/2026, #155): permanecem temporariamente em `/mnt/VMs` para a conclusão dos trabalhos da UC01486. Não pertencem ao projeto e não estão abrangidas pelas regras de snapshots e ciclo de vida (R1, R2, R3 e R7). Contam sempre nas medições da R4 e da R5, que medem a partição inteira. Enquanto a R4 não se cumprir na `/mnt/VMs`, não se faz nessa partição nenhuma operação do projeto que exija snapshot. Saem da `/mnt/VMs` até 11/12/2026; a data não autoriza mantê-las se a partição se aproximar de um nível crítico. A exceção não altera os limites de capacidade nem suspende a R5. A exceção anterior da `vuln-srv-01` mantém-se.
+- A VM da UC (`vuln-srv-01`) fica **fora** desta política: só se toca nela sem prejudicar a UC. *(VM apagada a 10/12/2026, #165.)*
+- **Exceção temporária — VMs da UC01486** (`vuln-srv-01` e `wazuh-uc01486`; aprovada pelo Pedro a 16/11/2026, #155): permanecem temporariamente em `/mnt/VMs` para a conclusão dos trabalhos da UC01486. Não pertencem ao projeto e não estão abrangidas pelas regras de snapshots e ciclo de vida (R1, R2, R3 e R7). Contam sempre nas medições da R4 e da R5, que medem a partição inteira. Enquanto a R4 não se cumprir na `/mnt/VMs`, não se faz nessa partição nenhuma operação do projeto que exija snapshot. Saem da `/mnt/VMs` até 11/12/2026; a data não autoriza mantê-las se a partição se aproximar de um nível crítico. A exceção não altera os limites de capacidade nem suspende a R5. A exceção anterior da `vuln-srv-01` mantém-se. **Encerrada a 11/12/2026 (#165):** as duas VMs da UC foram apagadas, e deixou de existir o cenário que justificava a exceção. O encerramento não constitui aplicação da R8.
 
 ## 6. Decisões (Pedro, 2026-10-26)
 
@@ -100,3 +100,18 @@ Garantir que o lab **se consegue recuperar** depois de uma alteração ou de uma
 | Espaço mínimo (R4) | Consolidação: diferenciais + 10% da partição; snapshot ou alteração: pelo menos 10% da capacidade total da partição livre — provisórios, não testados |
 | Limites dos discos (R5) | 80% / 85% / 90% — provisórios |
 | **Suporte das cópias independentes (R6)** | **Disco externo de 512 GB, USB 3** (Pedro, 25/11/2026, #157); por adquirir; capacidade por validar |
+
+## 7. Aplicação na Fase 10 (revisão de 20/12/2026)
+
+Distingue o que foi aplicado, o que ficou demonstrado e o que não foi implementado. **Ter snapshots disponíveis não demonstra capacidade de recuperação.**
+
+| Regra | Estado | Evidência |
+|---|---|---|
+| R1 | Aplicada, com um desvio | Snapshots antes de alterações de risco (#160, #167). Desvio: password reposta sem snapshot (#170), falha de execução; a regra mantém-se. Exceção fundamentada: alteração reversível à mão (#171). |
+| R2 e R3 | Demonstradas quanto à verificação antes da remoção | Snapshot do Wazuh removido com as sete verificações (#166); OPNsense de 8 para 1 snapshot (#169). |
+| R4 | Demonstrada como travão; valores provisórios | Atualização do Wazuh travada pela condição de espaço e revertida (#160). A adequação dos valores não foi validada. |
+| R5 | Aplicada | Medição nas sessões; critério da percentagem exata desde 16/12. Última medição a 18/12 (#171): `/` 84,13% (aviso), `/home` 69,87%, `/mnt/VMs` 72,75%. |
+| R6 | Não implementada | Disco externo por adquirir. Exceção do risco #8 até 31/03/2027. |
+| R7 | Aplicada | Snapshot do Wazuh removido depois da validação da alteração (#166); adiamento escrito da decisão sobre os snapshots do OPNsense (#167) e consolidação (#169). |
+| R8 | Sem aplicação | Nenhuma VM externa criada ou copiada na Fase 10. |
+| Restauro | **Não testado** | O restauro do snapshot mantido do OPNsense e da cópia da configuração não foi testado (#169). As R2 e R3 demonstram a verificação antes da remoção, não a capacidade de recuperação. |
