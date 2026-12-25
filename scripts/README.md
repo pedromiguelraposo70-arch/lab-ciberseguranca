@@ -57,7 +57,7 @@ O script da Kali verifica os controlos do Servidor Vulnerável; a cadeia de dete
 
 **Limitações:** nos 15 minutos seguintes à passagem ao estado operacional, o verificador fica em espera; verifica só o percurso do canário, não todos os eventos. **A parte 2 depende de scripts instalados localmente (verificador da deteção de silêncio) que ainda não estão publicados neste repositório**: o conteúdo público não chega, por si só, para reproduzir a auditoria completa. A prova de 15/12/2026 (#169) demonstra a execução bem-sucedida nessa sessão, não a reprodutibilidade a partir do repositório. *(Atualização 20/12/2026: os scripts foram publicados; ver a secção «Deteção de silêncio» abaixo. A prova de 15/12 continua a ser a última demonstração de funcionamento.)*
 
-### Deteção de silêncio (bloco 10.4): `scripts/silencio/` e `regras-wazuh/`
+### Deteção de silêncio (bloco 10.4): `scripts/silencio/` e `defesa-e-grc/regras-wazuh/`
 
 Publicado a 20/12/2026 (balanço 10.5). Os ficheiros do Wazuh foram copiados das versões instaladas na VM e comparados por SHA-256 com os originais, calculados na própria VM: são iguais byte a byte. Os do anfitrião são os ficheiros que estão a correr (atalhos em `~/bin`).
 
@@ -68,7 +68,7 @@ Publicado a 20/12/2026 (balanço 10.5). Os ficheiros do Wazuh foram copiados das
 | `scripts/silencio/cron-lab-silencio` | Wazuh, `/etc/cron.d/lab-silencio` | `4259fe25abbc34b839600fe387748d900792dd8dc8833a65e8bb640f1ff7adfa` |
 | `scripts/silencio/lab-estado.sh` | anfitrião, `~/bin/` (atalho) | `55a6854f3e03721cf05bb4bb6ee0108fc48167dcd90c51541d873b92bd2e8e5c` |
 | `scripts/silencio/lab-vigia-anfitriao.sh` | anfitrião, `~/bin/` (atalho) | `a32871d7d428f0319a374fa4570ce0d0cff93ab6fae8884da1e1667e493634c3` |
-| `regras-wazuh/local_rules.xml` | Wazuh, `/var/ossec/etc/rules/` | `599f89eae28a019d6413ea4611b7526cf5da283736f39be6fc23a77e08c309d7` |
+| `defesa-e-grc/regras-wazuh/local_rules.xml` | Wazuh, `/var/ossec/etc/rules/` | `599f89eae28a019d6413ea4611b7526cf5da283736f39be6fc23a77e08c309d7` |
 
 **Três estados distintos:**
 - **Publicado:** os seis ficheiros estão neste repositório desde 20/12/2026.

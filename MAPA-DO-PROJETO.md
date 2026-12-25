@@ -16,8 +16,8 @@
 | o detalhe de qualquer exercício, comando ou decisão | `registo-laboratorio-ciberseguranca.md` (Entradas #1 a #174) |
 | rever o que aprendi numa fase | `guias-estudo/` (tabela da secção 2) |
 | saber onde está este próprio índice | aqui: `MAPA-DO-PROJETO.md` |
-| fechar uma fase sem deixar documentos para trás | `checklist-fecho-de-fase.md` |
-| acompanhar a fase em curso | `guia-acompanhamento-fase10.md` (e `guia-acompanhamento-fase10-bloco10.1.md`) |
+| fechar uma fase sem deixar documentos para trás | `fases/checklist-fecho-de-fase.md` |
+| acompanhar a fase em curso | `fases/guia-acompanhamento-fase10.md` (e `fases/guia-acompanhamento-fase10-bloco10.1.md`) |
 
 ## 2. As fases e onde está cada uma
 
@@ -28,34 +28,34 @@
 | 3 — VPN WireGuard | até 2026-08-22 | #52–#56 | — | ✅ `guia-estudo-wireguard.md` | ✅ `fase3-vpn-wireguard.md` |
 | 4 — Serviços de rede | 2026-08-22/23 | #57–#65 | — | ✅ `guia-estudo-fase4-exploracao-servicos.md` | ✅ `fase4-exploracao-servicos.md` |
 | 5 — Windows Server, hardening e SIEM | 2026-08-24/25 | #66–#86 | — | ✅ `guia-estudo-fase5-...md` | ✅ `fase5-active-directory-hardening.md` |
-| 6 — Ataques ao AD | 2026-08-30 a 09-18 | #87–#98 | ✅ `fase6-proposta-ad-attacks.md` | ✅ `guia-estudo-fase6-active-directory.md` | ✅ `fase6-ataques-active-directory.md` |
-| 7 — Blue Team | 2026-09-20 a 09-25 | #99–#106 | ✅ `fase7-proposta-blue-team.md` | ✅ `guia-estudo-fase7-...md` | ✅ `fase7-blue-team.md` |
-| 8 — GRC | 2026-09-27 a 10-01 | #107–#117 | ✅ `fase8-proposta-grc.md` | ✅ `guia-estudo-fase8-...md` | — sem ficha (fase de GRC, não mexeu na rede; ver `analise-rede/README.md`) |
-| 9 — Técnica | 2026-10-06 a 10-20 | #118–#130 | ✅ `fase9-proposta-tecnica.md` | ✅ `guia-estudo-fase9-...md` | ✅ `fase9-tecnica-rede.md` |
-| 10 — GRC com a técnica como prova | 2026-10-25 a 12-20 | #131–#174 | ✅ `fase10-proposta-grc-prova-repetivel.md` | ✅ `guia-estudo-fase10-grc-prova-repetivel.md` | ✅ `fase10-grc-prova-repetivel-rede.md` |
+| 6 — Ataques ao AD | 2026-08-30 a 09-18 | #87–#98 | ✅ `fases/fase6-proposta-ad-attacks.md` | ✅ `guia-estudo-fase6-active-directory.md` | ✅ `fase6-ataques-active-directory.md` |
+| 7 — Blue Team | 2026-09-20 a 09-25 | #99–#106 | ✅ `fases/fase7-proposta-blue-team.md` | ✅ `guia-estudo-fase7-...md` | ✅ `fase7-blue-team.md` |
+| 8 — GRC | 2026-09-27 a 10-01 | #107–#117 | ✅ `fases/fase8-proposta-grc.md` | ✅ `guia-estudo-fase8-...md` | — sem ficha (fase de GRC, não mexeu na rede; ver `analise-rede/README.md`) |
+| 9 — Técnica | 2026-10-06 a 10-20 | #118–#130 | ✅ `fases/fase9-proposta-tecnica.md` | ✅ `guia-estudo-fase9-...md` | ✅ `fase9-tecnica-rede.md` |
+| 10 — GRC com a técnica como prova | 2026-10-25 a 12-20 | #131–#174 | ✅ `fases/fase10-proposta-grc-prova-repetivel.md` | ✅ `guia-estudo-fase10-grc-prova-repetivel.md` | ✅ `fase10-grc-prova-repetivel-rede.md` |
 
 ## 3. Documentos de defesa e de GRC
 
 | Documento | Para que serve | Última atualização | Estado |
 |---|---|---|---|
-| `registo-riscos.xlsx` | Os 13 riscos (o #11 encerrado), com probabilidade × impacto, inerente e residual, e os critérios v1 da matriz | 2026-12-20 | ✅ todos confrontados com os critérios v1 na Fase 10; #12 e #13 novos no balanço 10.5 |
-| `declaracao-aplicabilidade-parcial.md` | Tratamento de cada risco e estado dos controlos ISO 27001 ligados a eles | 2026-12-20 | ✅ nível de prova dos 17 controlos no fecho da Fase 10 |
-| `mapa-cobertura-mitre-attack.md` | Os 19 ataques feitos no lab: o que a deteção apanha (🟢🟡🔴) | 2026-12-20 | 🟡 linhas 1 e 3 em 🟢 parcial desde 14/12 (#168); continua a faltar uma linha para o reconhecimento por scan de rede (T1046), detetado pelo Suricata |
-| `hardening-baseline.md` | Todas as defesas do lab, cada uma verificada ao vivo | 2026-12-20 | 🟡 ponto 12 novo (certificado da gestão); pontos 4, 5 e 11 verificados ao vivo na Fase 10; pontos 1 a 3, 6 e 7 sem verificação ao vivo desde 2026-09-25 |
-| `playbook-resposta-incidentes.md` | Como responder a um incidente (classificar → detetar → conter → erradicar → recuperar) | 2026-12-20 | ✅ Fase 0 e ponto das credenciais documentados, ainda não testados |
-| `politicas/` (4 políticas) | Controlo de acesso e passwords; registo e monitorização; vulnerabilidades e configuração; snapshots, cópias e capacidade | 2026-12-20 | ✅ revistas no balanço 10.5 (decisões por aplicar indicadas em cada uma) |
-| `tabela-resumo-ataques.xlsx` | Lista dos ataques feitos, com técnica e resultado | 2026-12-20 | ✅ coluna "Estado atual" atualizada no balanço 10.5; ataques até à Fase 6 |
+| `defesa-e-grc/registo-riscos.xlsx` | Os 13 riscos (o #11 encerrado), com probabilidade × impacto, inerente e residual, e os critérios v1 da matriz | 2026-12-20 | ✅ todos confrontados com os critérios v1 na Fase 10; #12 e #13 novos no balanço 10.5 |
+| `defesa-e-grc/declaracao-aplicabilidade-parcial.md` | Tratamento de cada risco e estado dos controlos ISO 27001 ligados a eles | 2026-12-20 | ✅ nível de prova dos 17 controlos no fecho da Fase 10 |
+| `defesa-e-grc/mapa-cobertura-mitre-attack.md` | Os 19 ataques feitos no lab: o que a deteção apanha (🟢🟡🔴) | 2026-12-20 | 🟡 linhas 1 e 3 em 🟢 parcial desde 14/12 (#168); continua a faltar uma linha para o reconhecimento por scan de rede (T1046), detetado pelo Suricata |
+| `defesa-e-grc/hardening-baseline.md` | Todas as defesas do lab, cada uma verificada ao vivo | 2026-12-20 | 🟡 ponto 12 novo (certificado da gestão); pontos 4, 5 e 11 verificados ao vivo na Fase 10; pontos 1 a 3, 6 e 7 sem verificação ao vivo desde 2026-09-25 |
+| `defesa-e-grc/playbook-resposta-incidentes.md` | Como responder a um incidente (classificar → detetar → conter → erradicar → recuperar) | 2026-12-20 | ✅ Fase 0 e ponto das credenciais documentados, ainda não testados |
+| `defesa-e-grc/politicas/` (4 políticas) | Controlo de acesso e passwords; registo e monitorização; vulnerabilidades e configuração; snapshots, cópias e capacidade | 2026-12-20 | ✅ revistas no balanço 10.5 (decisões por aplicar indicadas em cada uma) |
+| `defesa-e-grc/tabela-resumo-ataques.xlsx` | Lista dos ataques feitos, com técnica e resultado | 2026-12-20 | ✅ coluna "Estado atual" atualizada no balanço 10.5; ataques até à Fase 6 |
 
 ## 4. Referência e apoio
 
 | Documento | Para que serve | Última atualização | Estado |
 |---|---|---|---|
-| `glossario.md` | Os termos técnicos do lab, explicados em linguagem simples | 2026-12-20 | ✅ termos da Fase 9 e da Fase 10 presentes (verificado a 2026-12-20) |
+| `guias-estudo/glossario.md` | Os termos técnicos do lab, explicados em linguagem simples | 2026-12-20 | ✅ termos da Fase 9 e da Fase 10 presentes (verificado a 2026-12-20) |
 | `analise-rede/topologia-base.md` | A rede atual: máquinas, IPs, segmentos | 2026-12-20 | ✅ atualizada com evidência das entradas, sem nova confirmação máquina a máquina |
 | `analise-rede/README.md` | O critério das fichas de análise de rede | 2026-12-20 | ✅ |
 | `scripts/` | Scripts do lab (`dvwa-healthcheck.sh`, auditoria V1 e V2, `silencio/`) e lista de candidatos | 2026-12-20 | ✅ scripts da deteção de silêncio publicados, com hash igual ao instalado |
 | `screenshots/` | 160 imagens, por data | 2026-11-08 | 🟡 contagem verificada a 2026-12-20; referências partidas não reverificadas desde a revisão de 2026-10-20 |
-| `regras-wazuh/` | As 20 regras próprias do Wazuh (`local_rules.xml`) | 2026-12-20 | ✅ hash igual ao da versão instalada (20/12) |
+| `defesa-e-grc/regras-wazuh/` | As 20 regras próprias do Wazuh (`local_rules.xml`) | 2026-12-20 | ✅ hash igual ao da versão instalada (20/12) |
 | `evidencias/` | Anexos de evidência de entradas do registo (6 ficheiros, da #149 ao bloco 10.4) | 2026-12-16 | ✅ |
 
 ## 5. O registo principal — secções transversais
@@ -71,7 +71,7 @@ O registo tem 174 entradas, sem números em falta. As secções que hoje são ob
 
 | Pasta / ficheiro | O que é |
 |---|---|
-| `roteiro-projeto-laboratorio-ciberseguranca.md` | Roteiro e parâmetros do projeto |
+| `fases/roteiro-projeto-laboratorio-ciberseguranca.md` | Roteiro e parâmetros do projeto |
 | `claude/` | Notas de trabalho, rascunhos e cópias de segurança das sessões |
 | `posts linkedln /` | Posts do LinkedIn (o nome tem um erro e um espaço no fim) |
 | `PlanoConteudoLinkedIn-atualizado.docx` | Plano de conteúdo do LinkedIn |
