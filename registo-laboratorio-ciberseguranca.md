@@ -5914,6 +5914,12 @@ Dois pormenores de execução a registar: (a) ao criar os estados no editor visu
 
 **English summary:** Session 9.2 enabled a read-access SACL on the domain so the DC logs event 4662 for LDAP reads, then wrote Wazuh rules 100020 (silent base) and 100021 (200+ reads in 30 s by one account, level 10, MITRE T1087.002/T1069.002/T1482). The rule initially never fired: a rule using decoded_as without if_sid was shadowed by a factory root rule; hanging it on if_sid 60103 fixed it (536 base matches + 1 alert = 537 events). Verified in alerts.json, the Dashboard, and a negative test (134 admin events did not trigger it). Threshold margin is narrow (134 vs 537) and documented. Also hit a host-disk-full incident that paused the VMs.
 
+### Adenda — Correção da comparação com o limiar da regra 100021 (2026-12-25)
+
+Esta adenda corrige uma afirmação da secção de conclusões. O texto original da Entrada #120 mantém-se inalterado.
+
+A frase «A folga do lado legítimo é de só 1,5 vezes» (200 ÷ 134) não tem base demonstrada. Os 134 eventos 4662 da administração pesada vieram de um único comando (`Get-ADUser/Group/Computer -Filter * -Properties *` como `Administrator`), cuja duração não foi registada; não está demonstrado que coubessem numa janela de 30 segundos. Os números medidos mantêm-se (enumeração rápida: 537 eventos, com disparo da regra; administração pesada: 134 eventos, sem disparo). A comparação entre a atividade legítima e o limiar de 200 em 30 segundos fica por medir.
+
 ---
 
 ## Entrada #121 — Sessão 9.3: `auditd` com Wazuh — os comandos executados no Servidor Vulnerável passam a deixar rasto, e o que um ataque real revelou que os testes controlados não revelaram
@@ -7151,7 +7157,7 @@ O Pedro comparou o trabalho a "a panorâmica geral de como uma empresa tem as su
 
 ### 1. O que ficou decidido
 
-Política completa: [`politicas/politica-snapshots-copias-capacidade.md`](politicas/politica-snapshots-copias-capacidade.md).
+Política completa: [`defesa-e-grc/politicas/politica-snapshots-copias-capacidade.md`](defesa-e-grc/politicas/politica-snapshots-copias-capacidade.md).
 
 - **[DECISÃO]** Um snapshot é um ponto de regresso, **não** uma cópia de segurança independente.
 - **[DECISÃO] R2:** nenhum snapshot se remove nem se consolida só por ser antigo ou grande. A idade e o tamanho podem motivar uma análise; a decisão exige as sete verificações da R3 (Entrada #132, secção 8).
@@ -11707,6 +11713,12 @@ No `registo-riscos.xlsx`, risco #7:
 - Com isto, as três reverificações do 10.5 estão fechadas: #4 (concluída, #171), #2 (parcial, #172) e #7 (concluída por decisão de tratamento, #173).
 - Próximo: o balanço da Fase 10.
 
+### Adenda — Correção da comparação entre ataque e atividade legítima (2026-12-25)
+
+Esta adenda corrige uma afirmação da secção 3. O texto original da Entrada #173 mantém-se inalterado.
+
+A frase «a folga entre o ataque (537) e a administração legítima (134) é de apenas cerca de 1,5 vezes» compara números que não dão esse valor (537 ÷ 134 ≈ 4) e reproduz a comparação sem base da Entrada #120 (ver a adenda dessa entrada). A decisão de tratamento mantém-se: aceita-se o risco residual porque não há um limiar demonstrado como seguro para detetar a enumeração lenta. Para avaliar se o limiar pode baixar sem falsos positivos, falta medir quantos eventos legítimos ocorrem numa janela de 30 segundos — medição a considerar na reavaliação do risco #7 já prevista nesta entrada.
+
 ---
 
 ## Entrada #174 — Sessões de 19 e 20/12/2026: balanço da Fase 10 (bloco 10.5) — riscos revistos, critérios de incidente, scripts do silêncio publicados e nível de prova de cada controlo
@@ -11823,6 +11835,77 @@ Além das reverificações, a Fase 11 recebe melhorias e decisões que não são
 - **Fase 10 concluída** (Entradas #131 a #174).
 
 **English summary:** On 19 and 20 December 2026 the lab closed the Phase 10 review. Six risks were reassessed or created (#6, #8, #9, #10, and the new #12 and #13). The access and password policy, the logging and monitoring policy (incident declaration criteria and per-session review of the lab's own level ≥10 rules) and the snapshot policy were revised, and the incident playbook gained a classification phase. The new incident-classification criteria are documented but have not yet been applied to a real incident, and the expanded per-session review rule for the lab's own level ≥10 rules has not yet been demonstrated in operation. The snapshot policy was applied during Phase 10, with its status and limitations recorded. The silence-detection scripts and the Wazuh custom rules were published from the installed copies, with matching hashes. Each of the 17 controls in the Statement of Applicability now states its level of proof; none reaches continuous monitoring. The phase-closure checklist was applied to all 15 document categories, and the Phase 11 priorities were approved in `planeamento-fase11-grc.md`.
+
+### Adenda — Correção da secção 1, risco #6 (2026-12-25)
+
+Esta adenda corrige uma formulação da secção 1. O texto original da Entrada #174 mantém-se inalterado.
+
+A frase «a decisão não está a ser cumprida por inteiro» vai além da evidência e não coincide com a política de gestão de vulnerabilidades e configuração, que diz que «não se conclui incumprimento antes de decidir o âmbito da exceção». Leitura correta: o `unattended-upgrades` está ativo no Servidor Vulnerável, o que é uma divergência de configuração face à decisão documentada; não foram identificadas instalações automáticas, pelo que não se conclui que tenha ocorrido uma atualização contrária à decisão; o âmbito da exceção fica por decidir (transita, conforme o planeamento da Fase 11).
+
+---
+
+## Entrada #175 — Sessões de 21 e 25/12/2026: definição da Fase 11 — eixo escolhido (auditoria aplicada aos acessos), estrutura em blocos e preparação documental antes do bloco 11.0
+
+**Data:** 2026-12-21 e 2026-12-25.
+
+**Fase:** 11, antes do bloco 11.0 (definição e preparação).
+
+**Máquinas usadas:** nenhuma VM. Anfitrião Linux Mint (repositório e terminal), a 25/12.
+
+**Convenção:** a mesma da #155 a #174. Sessões de definição, sem trabalho técnico: contam como sessões de documentação e não como sessões de trabalho para a regra 3.2.
+
+**Objetivo:** escolher a subárea de GRC que serve de eixo à Fase 11, definir a sua estrutura e deixar o repositório pronto para começar o bloco 11.0.
+
+---
+
+### 1. Método [FACTO]
+
+- Definição em diálogo, com avanços e recuos, sem ligar VMs.
+- Duas revisões em paralelo por assistentes de IA, com o Pedro como decisor: cada candidata trabalhada até ao consenso (prós, contras, mitigações, limitações residuais, configuração otimizada), sem dar nenhum contra por eliminado só por ter mitigação.
+- Contras classificados em três tipos: limitação estrutural, contra mitigável pela organização do trabalho, esforço que o Pedro aceita assumir.
+
+### 2. Alternativas e exclusões [DECISÃO]
+
+- Candidatas a eixo: gestão de risco, auditoria aplicada aos acessos, gestão de incidentes.
+- Conformidade: excluída como eixo (no cenário simulado do lab, as obrigações seriam hipotéticas e o resultado seriam documentos, não evidência técnica); possível complemento.
+- Exploração curta das subáreas: excluída como tema (é um método de decisão).
+- Continuidade e recuperação: não concorre a eixo, mas fica como obrigação paralela da fase, por causa do prazo do risco #8 (31/03/2027).
+
+### 3. Critérios do decisor e escolha [DECISÃO]
+
+- Três critérios do Pedro, de igual peso e sem compensações: lógica com as Fases 1 a 10; afunilamento (uma subárea, sem mistura de funções); durabilidade (meses de trabalho e posts).
+- Notas do decisor: a fase corresponde ao trabalho de uma pessoa num só papel; pode ser longa e repetitiva, desde que delimitada e concentrada.
+- Resultado: a auditoria aplicada aos acessos foi a única com avaliação alta nos três critérios. A gestão de risco ficou baixa no afunilamento; a gestão de incidentes, baixa a média no afunilamento e média na durabilidade.
+- **Decisão do Pedro (21/12/2026):** o eixo da Fase 11 é a auditoria do ciclo de vida das identidades. A gestão de risco continua como direção do projeto, não como eixo.
+- O que se aceita: os riscos Altos de deteção (#10, #12) não são tratados nesta fase; a população do AD é fictícia; a mesma pessoa administra, audita e avalia.
+
+### 4. Estrutura da Fase 11 [DECISÃO]
+
+- Blocos 11.0 a 11.5, obrigação paralela, serviço mínimo, destino de cada prioridade de 20/12, estimativa e critérios de fecho: `fases/planeamento-fase11-grc.md`, secção 0.
+- Pré-requisito obrigatório do 11.0: configurar e verificar a sincronização da hora do DC e do Wazuh antes de recolher evidência.
+- Tempo: cerca de 27 a 34 sessões (estimativa de esforço). Com o estágio do Pedro (20/01 a 14/05/2027), três cenários condicionais; ponto de controlo por volta de 27/01/2027, sem alterar o âmbito.
+- Posts: mantém-se a regra de pelo menos um post por semana de trabalho; a interpretação de «semana de trabalho» decide-se no ponto de controlo.
+
+### 5. Preparação documental (25/12) [FACTO]
+
+- Revisão das 27 alterações por gravar no Git, antes do commit: 21 mudanças de pasta para `defesa-e-grc/`, `fases/` e `guias-estudo/`, todas com 100% de semelhança (conteúdo inalterado), e 6 ficheiros com caminhos atualizados (29 linhas). Um único conjunto lógico. Verificadas as ligações entre ficheiros `.md`: nenhuma partida.
+- Uma ligação do registo tinha o destino atualizado mas o texto visível antigo; o texto passou a mostrar o caminho atual (`defesa-e-grc/politicas/...`).
+- `fases/planeamento-fase11-grc.md`: acrescentada a secção 0 e uma linha no registo de alterações; secções 1 e 2 sem alteração.
+- Adendas de correção, com o texto original mantido: #120 e #173 (a comparação «1,5 vezes» sem base) e #174 (secção 1, frase sobre o `unattended-upgrades`).
+
+### 6. Limitações
+
+- [LIMITAÇÃO] Nenhuma decisão destas sessões foi testada no lab: são decisões de desenho.
+- [LIMITAÇÃO] A análise foi apoiada por duas IAs e decidida por uma pessoa, sem revisão independente.
+- [LIMITAÇÃO] As estimativas de tempo são projeções condicionais, dependentes do estágio.
+
+### 7. Estado no fim
+
+- Eixo, estrutura e planeamento da Fase 11 aprovados pelo Pedro.
+- Repositório pronto para os commits: primeiro a reorganização das pastas, depois a definição da Fase 11.
+- Próximo: bloco 11.0, a começar pela sincronização da hora do DC e do Wazuh.
+
+**English summary:** On 21 and 25 December 2026 the lab defined Phase 11. Three candidate axes were compared — risk management, access auditing and incident management — with compliance excluded as an axis and continuity kept as a parallel obligation (risk #8 deadline: 31 March 2027). Using three equally weighted criteria set by the owner (continuity with Phases 1–10, narrowing to one role, and durability), access auditing was the only candidate rated high on all three, and was chosen: Phase 11 audits the identity lifecycle in the AD (joiners, movers, leavers), with three repeatable audits and time synchronisation of the DC and Wazuh as a mandatory prerequisite. On 25 December the folder reorganisation was reviewed before committing (21 pure moves, 6 path updates, no broken links), the Phase 11 plan was updated, and three correction addenda were added to Entries #120, #173 and #174, leaving the original text unchanged.
 
 ## Screenshots 
 ### 2026-09-23
