@@ -8330,6 +8330,14 @@ Num ambiente corporativo, a fonte de tempo do PDC Emulator seria uma decisão de
 
 **O que a diferença muda na conclusão:** a opção 1 fica aprovada só ao nível do desenho, apoiada em verificações pontuais feitas a partir do DC. A diferença não muda a opção escolhida, mas reforça que a execução depende das condições 1, 2 e 4, que reproduzem em pequeno a disciplina da gestão de alterações.
 
+### Adenda — Execução da decisão e desvio à condição 2 (2026-12-26)
+
+Esta adenda regista a execução da decisão da secção 4. O texto original da Entrada #144 mantém-se inalterado.
+
+- [FACTO] O DC passou a sincronizar com o OPNsense a 26/12/2026 (Entrada #176).
+- [FACTO] A condição 2 (snapshot do DC antes da alteração) não foi cumprida. Causa, impacto e tratamento: Entrada #176, secção 6.
+- [FACTO] As condições 1, 3, 4 e 5 foram cumpridas. Condição 6: o Wazuh foi decidido em separado e configurado; o Servidor Vulnerável continua por decidir.
+
 ---
 
 ## Entrada #145 — Sessão de 01/11/2026 (continuação): decisões de desenho do bloco 10.1 — Samba, FTP anónimo, confinamento do FTP e âmbito dos riscos
@@ -11906,6 +11914,160 @@ A frase «a decisão não está a ser cumprida por inteiro» vai além da evidê
 - Próximo: bloco 11.0, a começar pela sincronização da hora do DC e do Wazuh.
 
 **English summary:** On 21 and 25 December 2026 the lab defined Phase 11. Three candidate axes were compared — risk management, access auditing and incident management — with compliance excluded as an axis and continuity kept as a parallel obligation (risk #8 deadline: 31 March 2027). Using three equally weighted criteria set by the owner (continuity with Phases 1–10, narrowing to one role, and durability), access auditing was the only candidate rated high on all three, and was chosen: Phase 11 audits the identity lifecycle in the AD (joiners, movers, leavers), with three repeatable audits and time synchronisation of the DC and Wazuh as a mandatory prerequisite. On 25 December the folder reorganisation was reviewed before committing (21 pure moves, 6 path updates, no broken links), the Phase 11 plan was updated, and three correction addenda were added to Entries #120, #173 and #174, leaving the original text unchanged.
+
+## Entrada #176 — Sessões de 25 e 26/12/2026: início do bloco 11.0 — hora do DC e do Wazuh sincronizada pelo OPNsense, com um desvio ao procedimento aprovado na #144
+
+**Data:** 2026-12-25 e 2026-12-26.
+
+**Fase:** 11, bloco 11.0 (pré-requisito da hora).
+
+**Máquinas usadas:** anfitrião Linux Mint (terminal, VMware); OPNsense (interface, a partir do Windows 11); DC (PowerShell); Wazuh (SSH a partir do Windows 11); Windows 11.
+
+**Convenção:** a mesma da #155 a #175.
+
+**Objetivo:** cumprir o pré-requisito do bloco 11.0: ter a hora do DC e do Wazuh configurada e verificada antes de recolher evidência de auditoria.
+
+---
+
+### 1. Início de sessão [FACTO]
+
+**1.1 Capacidade (R5)**
+
+| Partição | 25/12, sem VMs ligadas | 26/12, 18:10, com VMs ligadas |
+|---|---|---|
+| `/` | 85,36%; no fim da limpeza, 84,61% | 85,08% |
+| `/home` | 77,59% | 72,22% |
+| `/mnt/VMs` | 73,05% | 73,16% |
+
+- **25/12:** `/` acima do nível de ação por causa do kernel novo 6.8.0-163. Módulos do VMware recompilados e serviço ativo. Kernel 151 removido; ficam o 163 (ativo) e o 155 (reserva). Restos em `/lib/modules` (142 e 151, cerca de 15 MB) apagados com aprovação do Pedro.
+- **26/12:** `/` de novo acima do nível de ação, por 0,08 pontos percentuais (0,47 acima do valor final de 25/12). Primeira medição às 17:30, só com `df -h` (86%, 73% e 74%). Revisão feita com `find` (ficheiros com mais de 20 MB alterados em 24 horas): só registos, bases de dados e caches; nenhum kernel novo. O maior é a base de dados do EveBox do anfitrião (cerca de 750 MB). [LIMITAÇÃO] A lista mostra o tamanho total, não o crescimento: a causa da subida não ficou demonstrada. Sem remoções.
+
+**1.2 Arranque:** `lab-estado.sh operacional` às 18:09 (25/12) e às 17:45 (26/12).
+
+**1.3 Revisão de alertas (regra 3.2)**
+
+- **Período 18/12 09:59 → 25/12 cerca das 18:32.** Suricata: 0 alertas; o zero é real, porque a regra de controlo 100210 teve 220 ocorrências. Regras próprias de nível igual ou superior a 10: 13 ocorrências:
+
+| N.º | Regra | Leitura |
+|---|---|---|
+| 6 | 100042 e 100041 (18/12) | Testes autorizados da #171 |
+| 2 | 100033, `wazuh-syscheckd` (19/12) | Benignas |
+| 2 | 100041 | Transitórias esperadas: DVWA a arrancar |
+| 2 | 100033, `systemd-executor` (18:49) | Falsos positivos: falta a exceção na regra |
+| 1 | 100033, `/usr/bin/passwd` (19/12, 18:39:56, auid 4294967295) | **[POR VERIFICAR]** no auditd do Servidor Vulnerável |
+
+- **Período de 25/12 cerca das 18:32 até 26/12 cerca das 18:14.** Suricata: 0 alertas; o zero é real, porque a regra de controlo 100210 teve 288 ocorrências. Regras próprias de nível igual ou superior a 10: 0. A revisão foi feita durante a sessão e não no início, como a regra 3.2 pede. [DEDUÇÃO] 288 ocorrências, uma a cada 5 minutos, correspondem a 24 horas: as VMs terão ficado ligadas de um dia para o outro.
+
+### 2. Situação antes da alteração [FACTO]
+
+| Máquina | Fonte | Desvio face à referência |
+|---|---|---|
+| DC | Local CMOS Clock, stratum 1 | cerca de +0,47 s face ao OPNsense (25/12; valor aproximado de 3 amostras estáveis, cujos valores individuais não foram conservados) |
+| Wazuh | ntp.ubuntu.com, stratum 2 | +0,8 ms face ao ntp.ubuntu.com (25/12) |
+| OPNsense | servidores NTP externos | cerca de +5 ms (25/12); responde a NTP vindo da LAN |
+
+- OPNsense: orphan mode com o valor 12.
+- VMware: «Synchronize guest time with host» sem visto no DC e no Wazuh, por defeito.
+
+### 3. Decisões [DECISÃO] (Pedro, 25/12)
+
+1. O OPNsense é a referência única do DC e do Wazuh, para obter coerência temporal entre os registos. Não se afirma ganho de precisão.
+2. O Wazuh passa a seguir o OPNsense, por uniformidade.
+3. Sem snapshot, desde que a configuração atual e a reposição de cada valor ficassem escritas antes de alterar. A dispensa foi deliberada, mas avaliada só pela R1. **Não foi uma exceção consciente à condição 2 da #144: essa condição não era conhecida quando a decisão foi tomada (secção 6).**
+
+### 4. Alteração (26/12) [FACTO]
+
+| Máquina | Valor | Antes | Depois | Reposição |
+|---|---|---|---|---|
+| DC | Type | NT5DS | NTP | `/syncfromflags:domhier` |
+| DC | NtpServer | time.windows.com,0x8 | 192.168.10.254,0x8 | `/manualpeerlist` com o valor antigo |
+| DC | AnnounceFlags | 10 | 5 | `/reliable:no`, e confirmar que volta a 10 |
+| Wazuh | servidor NTP | ntp.ubuntu.com (fábrica) | 192.168.10.254 | apagar `lab.conf` e reiniciar o serviço |
+
+- Os três valores do DC foram relidos às 19:11 com `w32tm /query /configuration`: correspondem à coluna «Depois».
+- **DC (17:54):** `w32tm /config /manualpeerlist:"192.168.10.254,0x8" /syncfromflags:manual /reliable:yes /update`, reinício do `w32time` e `w32tm /resync`.
+- **Wazuh (cerca das 18:01):** ficheiro novo `/etc/systemd/timesyncd.conf.d/lab.conf`, com `NTP=192.168.10.254`; o ficheiro original não foi alterado. Reinício do `systemd-timesyncd`.
+- **Windows 11:** sem alteração de configuração; só `w32tm /resync`, porque a última sincronização era anterior à alteração do DC.
+
+### 5. Verificação (26/12) [FACTO]
+
+| Máquina | Fonte | Stratum mostrado | Desvio medido | Hora |
+|---|---|---|---|---|
+| DC | 192.168.10.254 | 4 | +0,054 s (média de 3 amostras: 0,0545; 0,0537; 0,0530) | 17:58 |
+| DC | 192.168.10.254 | 4 | −0,013 s (média de 3 amostras: −0,0133; −0,0133; −0,0134) | 18:03 |
+| Wazuh | 192.168.10.254 | 3 (o do servidor) | −2,6 ms (uma medição) | 18:02 |
+| Windows 11 | WIN-54OBK8B48L5.lab.local (DC) | 5 | não medido | 18:04 |
+
+- OPNsense face à fonte externa (cerca das 18:15): par ativo 188.241.16.61, stratum 2, `reach` 377, desvio de +0,287 ms.
+- Root Dispersion do DC (incerteza declarada pelo serviço, não desvio): de 1,9 s às 17:57 para 0,066 s às 18:03.
+- Root Dispersion do Windows 11: 8,3 s logo após a sincronização. A rever na próxima sessão.
+- [DEDUÇÃO] Os valores são compatíveis com uma diferença de cerca de um centésimo de segundo entre o DC e o Wazuh. Resulta de comparar cada um com o OPNsense, com cerca de um minuto de intervalo; não foi feita uma medição direta.
+
+### 6. Desvio ao procedimento aprovado
+
+- **Desvio [FACTO]:** a configuração do DC foi alterada sem o snapshot prévio que a condição 2 da #144 tornava obrigatório.
+- **Causa [FACTO]:**
+  - **Proposta:** o assistente (Claude) propôs dispensar o snapshot com base na R1, sem consultar o registo, onde estava a #144.
+  - **Aprovação:** o Pedro aprovou sem conhecer a condição 2, porque a proposta não a mencionava.
+  - **Falha do processo:** o ponto de situação usado como contexto também não referia a #144, e nenhum passo obrigava a procurar decisões anteriores antes de alterar.
+  - [DEDUÇÃO] A falha do processo explica o desvio, mas não retira a responsabilidade pela proposta nem pela aprovação.
+- **Deteção [FACTO]:** depois da intervenção, na preparação desta entrada.
+- **Repetição [FACTO]:** é o segundo desvio do mesmo tipo. Na #170 (17/12), uma password foi reposta sem o snapshot que a pendência exigia, e o desvio também só foi notado depois. A regra foi mantida sem acrescentar uma barreira.
+- **Impacto observado [FACTO]:** o DC está a funcionar e a sincronizar, e os valores anteriores ficaram registados. Isto não elimina o desvio.
+- **Tratamento [DECISÃO]:** registar o desvio e preservar a #144, com adenda datada. Repor e repetir a alteração não corrigiria o histórico: seria uma nova intervenção.
+- **Prevenção [DECISÃO]:** antes de propor ou aprovar uma alteração, pesquisar o sistema em causa em `registo-laboratorio-ciberseguranca.md` e confirmar se há condições ainda aplicáveis. A entrada da alteração indica as decisões encontradas, ou que não há nenhuma. A regra passa a constar da R1 da política de snapshots, cópias e capacidade.
+  - [DEDUÇÃO] Esta barreira teria evitado o desvio: a mesma pesquisa, feita depois da alteração, encontrou a condição 2 da #144.
+- **Consulta feita nesta alteração [FACTO]:** nenhuma antes de alterar o DC e o Wazuh; só depois (#143, #144 e #147).
+
+O resultado técnico está verificado e o procedimento aprovado não foi cumprido: ficam registados os dois factos.
+
+| Condição da #144 | Resultado |
+|---|---|
+| 1. Registar a configuração atual | Cumprida |
+| 2. Snapshot do DC antes da alteração, com R4 | **Não cumprida** |
+| 3. Alterar só o DC; Windows 11 na hierarquia do domínio | Cumprida |
+| 4. Confirmar o DC no OPNsense e o Windows 11 no DC | Cumprida |
+| 5. Manter `tools.syncTime` desligado | Cumprida (visto na interface do VMware) |
+| 6. VMs Linux por decisão separada | Cumprida para o Wazuh; Servidor Vulnerável por decidir |
+
+### 7. Limitações
+
+- [LIMITAÇÃO] Dependência comum: um erro de hora do OPNsense propaga-se às outras máquinas, e a comparação entre elas pode não o revelar.
+- [LIMITAÇÃO] Orphan mode configurado, mas não testado sem internet.
+- [LIMITAÇÃO] Reposição escrita, mas não ensaiada.
+- [LIMITAÇÃO] Verificação pontual, feita minutos depois da alteração; não demonstra que a sincronização se mantém.
+- [POR VERIFICAR] Se o VMware acerta a hora na retoma de uma VM ou na reversão de um snapshot (já em aberto na #144).
+
+### 8. Credencial exposta no chat
+
+- [FACTO] A 26/12, a palavra-passe da conta `pedro` no Wazuh foi colada acidentalmente no chat, em vez de na VM. Não é reproduzida aqui. Foi trocada no mesmo dia, cerca das 19:07, conforme a regra 3.6 (`passwd: password updated successfully`), por uma frase-passe gerada e guardada antes no gestor de passwords. Verificada a seguir: entrada por SSH e `sudo -v` aceites com a nova.
+- [FACTO] Consulta prévia ao registo: nenhuma condição anterior encontrada para esta conta. Sem snapshot (R1): alteração reversível à mão, com uma sessão SSH mantida aberta até ao teste.
+- [FACTO] Entre as 18:58 e as 19:08 houve várias tentativas falhadas do Pedro no `passwd`, no `sudo` e no SSH, colando ou escrevendo a palavra-passe. Os alertas que daí resultem são benignos. [DEDUÇÃO] A cópia do gestor para a VM falha de forma intermitente; a causa não ficou demonstrada.
+- [FACTO] Já tinham ocorrido situações semelhantes na #149 e na #170.
+- [DEDUÇÃO] Trabalhar com dois ecrãs e alternar entre janelas ao copiar e colar são condições que podem contribuir para a repetição.
+- **Prevenção [DECISÃO]:** confirmar a janela de destino antes de colar credenciais. Reduz o risco, mas continua a depender da atenção.
+
+### 9. Estado no fim
+
+- Pré-requisito da hora do bloco 11.0: configurado e verificado no DC e no Wazuh.
+- Pendente, por ordem de prioridade:
+  - **Segurança e controlo de acessos**
+    - nenhuma: a palavra-passe exposta foi trocada e verificada (secção 8).
+  - **Validações técnicas**
+    - rever a margem de 8,3 s do Windows 11;
+    - decidir a fonte de hora do Servidor Vulnerável (#147): só foi analisada, não configurada;
+    - medir o desvio do OPNsense face às fontes externas em cada sessão;
+    - esclarecer o evento `passwd` de 19/12;
+    - acrescentar a exceção `systemd-executor` à regra 100033;
+    - Wazuh: 83 atualizações disponíveis (1 de segurança) e reinício pendente, vistos à entrada por SSH; avaliar em sessão própria.
+  - **Manutenção e organização**
+    - verificar a retenção do EveBox do anfitrião (já em aberto na #131);
+    - `~/bin` fora do PATH e falta de `chmod +x` em dois scripts de `scripts/silencio/`.
+- Próximo: resto do bloco 11.0, a começar pela organização simulada.
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.8.17 (sincronização de relógios), A.8.32 (gestão de alterações), A.8.15 (registos).
+
+**English summary:** On 25 and 26 December 2026, the time prerequisite of block 11.0 was configured and checked. The domain controller, which had been using its local clock, and the Wazuh server, which had been using ntp.ubuntu.com, now both follow the OPNsense firewall; the Windows 11 client follows the domain controller. The controller's offset from OPNsense went from about 0.47 s to about 0.013 s, and Wazuh's was 2.6 ms. The goal was consistent timestamps across logs, not higher precision. The change deviated from an approved procedure: Entry #144 required a snapshot of the domain controller beforehand, and none was taken, because the waiver was proposed without consulting that entry. The deviation was found afterwards and is recorded here alongside the technical result. Checks were made only minutes after the change and do not show that synchronisation holds over time.
 
 ## Screenshots 
 ### 2026-09-23
