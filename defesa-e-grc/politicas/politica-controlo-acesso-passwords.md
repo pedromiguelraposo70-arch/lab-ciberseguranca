@@ -5,7 +5,7 @@
 **Dono da política:** Administração de sistemas
 **Revisão:** anual, ou após qualquer incidente relacionado com acesso
 
-**Histórico de revisões:** 2026-09-28 — 3.2 revista de 12 para 16 caracteres mínimos; secção 5 revista para separar autorização (Gerência) de execução (administração de sistemas). 2026-12-20 — balanço 10.5: secção 2 passa a abranger o gestor/cofre de credenciais, quando utilizado; 3.2 revista (frase-passe aleatória como método preferido; 16 é mínimo); acrescentadas 3.6 (mudança perante compromisso, não por calendário), 3.7 (verificação periódica das credenciais guardadas) e 3.8 (proteção do cofre de credenciais); exceção da secção 4 alargada à 3.6, limitada ao laboratório.
+**Histórico de revisões:** 2026-09-28 — 3.2 revista de 12 para 16 caracteres mínimos; secção 5 revista para separar autorização (Gerência) de execução (administração de sistemas). 2026-12-20 — balanço 10.5: secção 2 passa a abranger o gestor/cofre de credenciais, quando utilizado; 3.2 revista (frase-passe aleatória como método preferido; 16 é mínimo); acrescentadas 3.6 (mudança perante compromisso, não por calendário), 3.7 (verificação periódica das credenciais guardadas) e 3.8 (proteção do cofre de credenciais); exceção da secção 4 alargada à 3.6, limitada ao laboratório. 2026-12-26 (#177) — secção 4: condições da exceção das contas de serviço (desativadas fora das demonstrações a partir do bloco 11.4, responsáveis e prazo de revisão).
 
 ## 1. Objetivo
 
@@ -36,6 +36,14 @@ Aplica-se a todas as contas de utilizador e contas de serviço nos sistemas da e
 ## 4. Exceção formal registada (risco aceite)
 
 As contas de serviço `svc_sql` e `svc_legacy` mantêm-se, por decisão consciente e exclusivamente no ambiente de laboratório, com passwords que não cumprem a regra 3.2 (curtas/previsíveis), sem gMSA e sem aplicação da mudança prevista na 3.6, apesar de as credenciais terem sido comprometidas nas demonstrações. Esta exceção existe apenas para preservar a possibilidade de repetir os exercícios de Kerberoasting e AS-REP, não sendo aplicável a sistemas ou contas de produção — **nunca seria aceitável numa organização real**. Risco aceite formalmente na Sessão 8.3 (`declaracao-aplicabilidade-parcial.md`, controlos A.5.17/A.8.5), com origem na Fase 6 e documentado em `hardening-baseline.md`, ponto 8.
+
+**Condições da exceção (2026-12-26, #177):**
+
+- **Aceita a exceção:** Gerência. **Gere as contas:** Administração de sistemas.
+- **Limites:** só `svc_sql` e `svc_legacy`, que não podem pertencer a grupos privilegiados.
+- **Estado das contas:** ativas até ao bloco 11.4, para a 1.ª auditoria da Fase 11 registar a situação atual. A partir da alteração prevista no 11.4, desativadas fora das demonstrações autorizadas; encontrá-las ativas sem essa autorização é uma constatação.
+- **Revisão:** no fecho da Fase 11 (11.5), com o risco #2, que permanece Alto até lá.
+- **Pormenores e limitações:** `organizacao-simulada-acessos.md`, secção 10.
 
 ## 5. Responsabilidades
 

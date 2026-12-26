@@ -132,3 +132,4 @@ A Fase 11 é dedicada a GRC: cada item responde a «que risco reduz, que control
 |---|---|---|
 | 2026-12-20 | Prioridades aprovadas no fecho da Fase 10 | #174 |
 | 2026-12-21 | Eixo da Fase 11 decidido (auditoria aplicada aos acessos), estrutura em blocos e destino de cada prioridade de 2026-12-20 (secção 0); hardening e screenshots da #174, secção 10, acrescentados | #175 |
+| 2026-12-26 | Bloco 11.0 concluído ao nível do desenho: hora sincronizada (#176); referência das auditorias em `defesa-e-grc/organizacao-simulada-acessos.md`; sorteio das anomalias limitado à organização simulada; A.8.17 acrescentada à SoA | #176, #177 |

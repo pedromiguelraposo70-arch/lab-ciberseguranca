@@ -12069,6 +12069,76 @@ O resultado técnico está verificado e o procedimento aprovado não foi cumprid
 
 **English summary:** On 25 and 26 December 2026, the time prerequisite of block 11.0 was configured and checked. The domain controller, which had been using its local clock, and the Wazuh server, which had been using ntp.ubuntu.com, now both follow the OPNsense firewall; the Windows 11 client follows the domain controller. The controller's offset from OPNsense went from about 0.47 s to about 0.013 s, and Wazuh's was 2.6 ms. The goal was consistent timestamps across logs, not higher precision. The change deviated from an approved procedure: Entry #144 required a snapshot of the domain controller beforehand, and none was taken, because the waiver was proposed without consulting that entry. The deviation was found afterwards and is recorded here alongside the technical result. Checks were made only minutes after the change and do not show that synchronisation holds over time.
 
+## Entrada #177 — Sessão de 26/12/2026 (continuação): bloco 11.0 — organização simulada, matriz de acessos e critérios de auditoria aprovados
+
+**Data:** 2026-12-26.
+
+**Fase:** 11, bloco 11.0 (desenho da auditoria).
+
+**Máquinas usadas:** DC (PowerShell, só leitura). Anfitrião Linux Mint (repositório).
+
+**Convenção:** a mesma da #155 a #176.
+
+**Objetivo:** escrever a referência com que o AD vai ser comparado nas três auditorias da Fase 11, antes de criar qualquer conta.
+
+---
+
+### 1. Consulta prévia ao registo (R1, regra da #176) [FACTO]
+
+| Tema | Decisões encontradas | Efeito |
+|---|---|---|
+| Empresa | #107 (micro-empresa, 6 a 8 pessoas, retalho com vendas online), #108 (ativos e donos) | Mantida; não se criou outra |
+| Papéis | Política de controlo de acesso: a Gerência autoriza, a Administração de sistemas executa | Mantidos |
+| Conta de administração | #125 e #142: a `Administrator` é, à data de 26/12, a única conta de administração configurada no domínio; a sua perda, em outubro, obrigou a reverter o DC | Contas separadas; a conta de emergência decide-se no 11.4 |
+| `svc_sql` e `svc_legacy` | Política (secção 4), risco #2, #172 (regras 100011 e 100012 por reverificar) | Exceção mantida, com condições e prazo |
+| Anomalias | Definição da Fase 11 (21/12): quatro tipos, geradas ao acaso, com chave e hash | Mantidas; faltava o perímetro |
+
+### 2. Decisões [DECISÃO] (Pedro)
+
+O texto completo está em `defesa-e-grc/organizacao-simulada-acessos.md`.
+
+1. **Dimensão:** 7 colaboradores ativos e 2 ex-colaboradores no início; 8 depois da entrada; 7 depois da saída.
+2. **Cinco funções** e uma lista de RH fictícia. O SID preenche-se no 11.1.
+3. **Matriz de acessos** por função. A autorização da Gerência não é uma permissão técnica.
+4. **Catorze grupos:** 5 de função (F-), 8 de acesso (A-) e 1 privilegiado (`P-Gestao-Contas`). Uma pessoa, um grupo F-.
+5. **Separação de contas:** `rui.valadas` (utilização diária, sem privilégios), `adm.rui.valadas` (gestão de contas, no grupo `P-Gestao-Contas`) e `Administrator` (conta incorporada, Domain Admin, para emergência e manutenção do DC). As duas primeiras ainda não existem.
+6. **Contas fora da lista de RH** classificadas, com tipo, estado esperado e responsável.
+7. **`svc_sql` e `svc_legacy`:** desativadas fora das demonstrações autorizadas, a partir do 11.4. O risco #2 permanece Alto.
+8. **Seis critérios de auditoria** (AC-01 a AC-06), iguais nas três rondas, com escala de gravidade.
+9. **Sorteio das anomalias** limitado à organização simulada. Exclui as contas especiais e os grupos predefinidos do Windows e do domínio.
+10. **SoA:** símbolo ⚪ «Por executar» e oito controlos acrescentados, com estados diferentes (secção 4).
+
+### 3. Verificação no DC [FACTO]
+
+Cerca das 19:58, `Get-ADUser -Filter *` e `Get-ADServiceAccount -Filter *`: 6 contas de utilizador (`Administrator`, `Guest`, `krbtgt`, `uteste`, `svc_sql`, `svc_legacy`) e 2 gMSA (`svc_gmsa01`, `svc_gmsa02`). `Guest` e `krbtgt` desativadas; as restantes ativas. Coincide com o registo.
+
+### 4. Documentos alterados [FACTO]
+
+- **Novo:** `defesa-e-grc/organizacao-simulada-acessos.md`.
+- **SoA** (`declaracao-aplicabilidade-parcial.md`): oito controlos acrescentados. Seis a ⚪, nível «—» (A.5.11, A.5.16, A.5.18, A.6.5, A.6.6 e A.8.2); A.8.12 a 🔴, nível «—», sem controlo por limitação do lab; A.8.17 a 🟡, nível 1. A A.8.17 não constava do planeamento nem da SoA: entra porque a sincronização da hora foi executada e verificada na #176.
+- **Política de controlo de acesso** (secção 4): condições da exceção.
+- **`fases/planeamento-fase11-grc.md`** (registo de alterações): uma linha com o desenho do 11.0 e o perímetro do sorteio.
+- O `MAPA-DO-PROJETO.md` atualiza-se no fecho da fase, segundo a sua própria regra.
+
+### 5. Limitações
+
+- [LIMITAÇÃO] Tudo o que está nesta entrada é desenho. Nenhuma conta, grupo ou permissão da organização simulada foi criado; nenhum critério foi aplicado.
+- [LIMITAÇÃO] Os grupos não estão ligados a pastas nem a aplicações: a auditoria verificará quem pertence a quê, não quem abriu que ficheiro.
+- [LIMITAÇÃO] A população é fictícia e pequena: não permite percentagens nem tendências.
+- [LIMITAÇÃO] Quem desenha os critérios é quem vai auditar. As decisões foram apoiadas por duas IAs, sem revisão independente.
+- [LIMITAÇÃO] A perda da `Administrator` continua sem solução de recuperação até ao 11.4.
+
+### 6. Estado no fim
+
+- Bloco 11.0: concluído ao nível do desenho.
+- A preparar no 11.1, antes da 1.ª auditoria: fixar a lista dos grupos privilegiados (AC-05); verificar os limites da `adm.rui.valadas`; registar o hash da chave das anomalias, com commit e push.
+- Pendências da #176: mantêm-se.
+- Próximo: bloco 11.1 (população e linha de base).
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.5.15, A.5.16, A.5.17, A.5.18, A.8.2 e cláusula 6.1.3 d) (Declaração de Aplicabilidade).
+
+**English summary:** Later on 26 December 2026, block 11.0 was completed at design level. Before deciding, earlier entries were searched, as required since Entry #176; the fictional company defined in Entry #107 was kept. The written reference for the three access audits was approved: seven active staff and two leavers, five job functions, an access matrix, fourteen AD groups (five for job functions, eight for access and one privileged), a daily account and a separate administration account for the system administrator, a classification of non-staff accounts, and six audit criteria that stay the same in every round. The two deliberately weak service accounts keep their exception, but will be disabled outside authorised demonstrations from block 11.4; risk #2 stays High. Eight controls were added to the Statement of Applicability, six of them marked as not yet carried out. No account, group or permission has been created: this is design, not evidence of operation.
+
 ## Screenshots 
 ### 2026-09-23
 
