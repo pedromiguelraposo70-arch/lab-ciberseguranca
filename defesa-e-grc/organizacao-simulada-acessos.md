@@ -3,7 +3,7 @@
 **Aprovação das decisões:** 2026-12-26, pelo Pedro (bloco 11.0, Entrada #177).
 **Para que serve:** é a referência escrita das três auditorias da Fase 11. O AD compara-se com este documento, e não o contrário.
 **Revisão:** só por decisão registada; no fecho da Fase 11 (11.5).
-**Estado:** desenho. Nenhuma conta, grupo ou permissão aqui descritos foi criado ainda, salvo as contas da secção 9 e a `Administrator`.
+**Estado:** contas, grupos e pertenças criados a 27/12/2026 (#178). As permissões da `adm.rui.valadas` ainda não foram atribuídas, e nenhum critério de auditoria foi aplicado.
 
 **Decisões anteriores consultadas:** #107 (empresa, tamanho, âmbito; setor na adenda de 29/09), #108 (ativos e donos), política de controlo de acesso e passwords (papéis), planeamento da Fase 11 (secção 0). Mantêm-se todas.
 
@@ -47,21 +47,21 @@ Micro-empresa fictícia, sem nome («a empresa»). Pequeno retalhista com vendas
 
 ## 5. Lista de RH
 
-| N.º | Nome (fictício) | Função / última função | Entrada | Saída |
-|---|---|---|---|---|
-| C01 | Helena Prates | Gerência | 2021-03-01 | — |
-| C02 | Rui Valadas | Administração de sistemas | 2022-01-10 | — |
-| C03 | Marta Quintela | Atendimento e vendas | 2022-05-02 | — |
-| C04 | Tiago Serrano | Atendimento e vendas | 2024-02-05 | — |
-| C05 | Nuno Barradas | Armazém e expedição | 2021-09-06 | — |
-| C06 | Sara Mourinha | Armazém e expedição | 2025-04-07 | — |
-| C07 | Teresa Lobato | Contabilidade e RH | 2021-06-01 | — |
-| C08 | Bruno Falcato | Atendimento e vendas | 2023-03-06 | 2026-09-30 |
-| C09 | Carla Rebocho | Armazém e expedição | 2023-10-02 | 2026-11-13 |
+| N.º | Nome (fictício) | Função / última função | Entrada | Saída | RID (sufixo do SID) |
+|---|---|---|---|---|---|
+| C01 | Helena Prates | Gerência | 2021-03-01 | — | 1615 |
+| C02 | Rui Valadas | Administração de sistemas | 2022-01-10 | — | 1616 |
+| C03 | Marta Quintela | Atendimento e vendas | 2022-05-02 | — | 1617 |
+| C04 | Tiago Serrano | Atendimento e vendas | 2024-02-05 | — | 1618 |
+| C05 | Nuno Barradas | Armazém e expedição | 2021-09-06 | — | 1619 |
+| C06 | Sara Mourinha | Armazém e expedição | 2025-04-07 | — | 1620 |
+| C07 | Teresa Lobato | Contabilidade e RH | 2021-06-01 | — | 1621 |
+| C08 | Bruno Falcato | Atendimento e vendas | 2023-03-06 | 2026-09-30 | 1622 |
+| C09 | Carla Rebocho | Armazém e expedição | 2023-10-02 | 2026-11-13 | 1623 |
 
 - Para quem saiu, a função indicada é a última exercida.
 - Nome da conta: `nome.apelido`, em minúsculas e sem acentos (ex.: `marta.quintela`). Se houver colisão de nomes, acrescenta-se um elemento diferenciador; uma conta nunca é reutilizada para outra pessoa.
-- O SID preenche-se no 11.1, quando as contas forem criadas: o AD só o atribui nessa altura.
+- RID (sufixo do SID): identifica a conta dentro deste domínio; o prefixo do domínio foi omitido. Recolhido a 27/12/2026 (#178).
 
 ## 6. Matriz de acessos por função
 
@@ -96,6 +96,7 @@ E = consulta e altera; L = só consulta; — = sem acesso.
 
 - **Regra:** uma pessoa, um grupo F-; os acessos de que precisa são atribuídos a esse grupo. Acumular funções exige uma decisão explícita e registada, nunca uma exceção informal.
 - Uma pessoa com dois grupos F- sem essa decisão, ou diretamente num grupo A-, é uma constatação.
+- **Localização no AD:** `Empresa`, dentro de `Lab`, com `Colaboradores` (contas C01 a C09), `Grupos` (F- e A-) e `Administracao` (`adm.rui.valadas` e `P-Gestao-Contas`). A localização não demonstra, por si só, nenhum limite de permissões.
 - [LIMITAÇÃO] Os grupos representam os acessos; não há, por agora, pastas nem aplicações ligadas a eles. A auditoria verifica a pertença aos grupos, não a abertura de ficheiros.
 
 ## 8. Contas de administração
@@ -104,16 +105,32 @@ Decisões anteriores consultadas: #125 e #142 (a `Administrator` é, à data de 
 
 | Conta | Utilização | Privilégio pretendido | Configurado e comprovado? |
 |---|---|---|---|
-| `rui.valadas` | Trabalho diário | Nenhum; membro de `F-Sistemas` | Não: a conta ainda não existe |
-| `adm.rui.valadas` | Criar, alterar e desativar contas; gerir os grupos F- e A- | Limitado às contas e grupos da empresa; não é Domain Admin | Não: a conta e as permissões ainda não existem |
+| `rui.valadas` | Trabalho diário | Nenhum; membro de `F-Sistemas` | Sim: conta e pertença (#178) |
+| `adm.rui.valadas` | Criar, alterar e desativar contas; gerir os grupos F- e A- | Limitado às contas e grupos da empresa; não é Domain Admin | Conta (RID 1624) e pertença, sim (#178). Permissões e limite, não |
 | `Administrator` | Emergência e manutenção do DC | Domain Admin | Existe e é Domain Admin; o uso só em emergência é uma regra, ainda não praticada |
 
-- A `adm.rui.valadas` pertence ao grupo `P-Gestao-Contas`, e é o seu único membro previsto. Conta, grupo e pertença criam-se no 11.1.
+- A `adm.rui.valadas` pertence ao grupo `P-Gestao-Contas`, e é o seu único membro previsto. Conta, grupo (global) e pertença criados a 27/12/2026 (#178).
 - O `P-Gestao-Contas` só recebe contas `adm.`, nunca contas de utilização diária.
-- Estado esperado das três contas, depois de criadas: ativas.
+- Estado esperado das três contas: ativas.
 - [LIMITAÇÃO] O nome do grupo não garante o limite. O limite depende das permissões atribuídas no AD, e só se afirma depois de verificado: o que a conta consegue fazer e o que lhe é recusado.
 - Requisito a verificar no 11.1: a `adm.rui.valadas` não pode alterar o próprio `P-Gestao-Contas`, para não aumentar os seus privilégios.
 - [LIMITAÇÃO] A perda da `Administrator` continua sem solução de recuperação. A segunda conta de emergência decide-se no 11.4.
+
+**Grupos privilegiados e membros previstos (AC-05).** Lista fixada a 27/12/2026 (#178), antes da 1.ª auditoria. Não se altera para coincidir com o que a auditoria observar.
+
+| Grupo privilegiado | Membros previstos |
+|---|---|
+| Domain Admins | `Administrator` |
+| Enterprise Admins | `Administrator` |
+| Schema Admins | `Administrator` |
+| Administrators | `Administrator`, `Domain Admins`, `Enterprise Admins` |
+| Group Policy Creator Owners | `Administrator` |
+| Account Operators | vazio |
+| Server Operators | vazio |
+| Backup Operators | vazio |
+| Print Operators | vazio |
+| DnsAdmins | vazio |
+| `P-Gestao-Contas` | `adm.rui.valadas` |
 
 ## 9. Contas fora da lista de RH
 
@@ -161,7 +178,7 @@ Iguais nas três rondas. Cada critério compara o AD com uma referência escrita
 | AC-02 | O estado de cada conta é o definido na referência: ativa para quem está ao serviço; desativada até ao fim do dia da saída para quem saiu; o indicado nas secções 8, 9 e 10 para as contas de administração e as contas fora da lista | Secções 5, 8, 9 e 10 | A.5.16, A.5.18 |
 | AC-03 | Cada colaborador ativo pertence a um só grupo F-, o da sua função; quem saiu não pertence a nenhum | Secções 5 e 7 | A.5.15, A.5.18 |
 | AC-04 | Os grupos A- só têm grupos F-, e exatamente os da matriz | Secções 6 e 7 | A.5.15 |
-| AC-05 | Os grupos privilegiados (lista a fixar no 11.1, antes da 1.ª auditoria) só têm os membros previstos, contando os indiretos | Secção 8 | A.8.2 |
+| AC-05 | Os grupos privilegiados (lista da secção 8, fixada a 27/12/2026, antes da 1.ª auditoria) só têm os membros previstos, contando os indiretos | Secção 8 | A.8.2 |
 | AC-06 | As contas de serviço têm uso identificado, ou uma exceção aprovada e dentro das condições | Secções 9 e 10 | A.5.16, A.5.17 |
 
 **Resultado de cada critério:** conforme; constatação; ou não verificável, com o motivo.

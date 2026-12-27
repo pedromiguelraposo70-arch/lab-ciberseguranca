@@ -12139,6 +12139,111 @@ Cerca das 19:58, `Get-ADUser -Filter *` e `Get-ADServiceAccount -Filter *`: 6 co
 
 **English summary:** Later on 26 December 2026, block 11.0 was completed at design level. Before deciding, earlier entries were searched, as required since Entry #176; the fictional company defined in Entry #107 was kept. The written reference for the three access audits was approved: seven active staff and two leavers, five job functions, an access matrix, fourteen AD groups (five for job functions, eight for access and one privileged), a daily account and a separate administration account for the system administrator, a classification of non-staff accounts, and six audit criteria that stay the same in every round. The two deliberately weak service accounts keep their exception, but will be disabled outside authorised demonstrations from block 11.4; risk #2 stays High. Eight controls were added to the Statement of Applicability, six of them marked as not yet carried out. No account, group or permission has been created: this is design, not evidence of operation.
 
+## Entrada #178 — Sessão de 27/12/2026: início do bloco 11.1 — organização simulada criada no AD, ainda sem permissões delegadas nem auditoria
+
+**Data:** 2026-12-27.
+
+**Fase:** 11, bloco 11.1 (população e linha de base).
+
+**Máquinas usadas:** anfitrião Linux Mint (terminal, VMware); DC (PowerShell); Windows 11 (Dashboard do Wazuh). OPNsense e Wazuh ligados.
+
+**Convenção:** a mesma da #155 a #177.
+
+**Objetivo:** passar a organização simulada do documento para o AD, sem anomalias, para o AD corresponder à referência antes do sorteio.
+
+---
+
+### 1. Início de sessão [FACTO]
+
+- **R5** (12:29, sem VMs ligadas): `/` 84,43% (aviso); `/home` 72,23%; `/mnt/VMs` 72,03%.
+- **Arranque:** `lab-estado.sh operacional` às 12:38.
+- **Revisão de alertas (regra 3.2)**, desde 26/12 cerca das 18:14 até cerca das 12:57, feita com a janela das últimas 24 horas. Suricata: 0 alertas; o zero é real, porque a regra de controlo 100210 teve 96 ocorrências, sem falhas enquanto o lab esteve ligado (92 a 26/12, até às 20:35, e 4 a 27/12, desde as 12:40). Regras próprias de nível igual ou superior a 10: 0.
+
+### 2. Consulta prévia ao registo e snapshot do DC (R1)
+
+| Entrada | O que diz | Efeito |
+|---|---|---|
+| #132 | O DC está em `/home`; snapshots encadeados | O espaço mede-se em `/home` |
+| #142 | O snapshot tirado com o DC ligado fez o relógio regressar na reversão | Snapshot com o DC desligado |
+| #144 | Snapshot obrigatório antes da alteração da hora; decidir se com a VM ligada ou desligada | Condição de outra alteração; o critério foi aproveitado |
+
+- [DECISÃO] Snapshot do DC antes de criar contas: são muitos objetos, e desfazê-los à mão seria demorado e sujeito a erros.
+- [FACTO] R4 cumprida: `/home` com 113 721 MiB livres (26,5% da capacidade; mínimo de 10%).
+- [FACTO] Snapshot `2026-12-27-antes-11.1`, com a VM desligada, confirmado com `vmrun listSnapshots` (8 no total).
+
+### 3. Concluído: estrutura, grupos e contas [FACTO]
+
+**3.1 Pastas (OU).** Criadas `Empresa`, dentro de `Lab`, e nela `Colaboradores`, `Grupos` e `Administracao`. [DECISÃO] Servem para organizar os objetos e para delegar permissões por pasta. A localização de um objeto não demonstra, por si só, nenhum limite de permissões.
+
+**3.2 Grupos.** Criados os 14 previstos: 5 F- (globais), 8 A- (domínio local) e `P-Gestao-Contas` (global; o documento não indicava o âmbito). As 11 ligações entre grupos F- e A- correspondem à matriz.
+
+**3.3 Contas.** Criadas 10:
+
+- C01 a C07: ativas, cada uma num só grupo F-, o da sua função.
+- C08 e C09 (ex-colaboradores): desativadas e sem grupo. É o estado correto; as anomalias só entram no sorteio.
+- `adm.rui.valadas`: ativa, membro do `P-Gestao-Contas`, autenticação testada.
+
+**Palavras-passe:** as dos colaboradores são aleatórias, de 24 caracteres, geradas no DC e não mostradas nem guardadas, porque ninguém entra com essas contas. A da `adm.rui.valadas` foi gerada e guardada pelo Pedro no gestor.
+
+**3.4 SID.** Recolhidos os 10. No documento público fica só o RID (sufixo do SID), com o prefixo do domínio omitido.
+
+### 4. Grupos privilegiados (AC-05): previsto e observado
+
+[FACTO] A lista e os membros previstos foram escritos antes da comparação. [DECISÃO] O Pedro aprovou-os expressamente às 17:00, já depois de a ver, sem nenhuma alteração. Cumpre o que a #177 pedia: a lista fixada antes da 1.ª auditoria. A coluna «Previstos» não se altera para coincidir com o resultado.
+
+| Grupo | Previstos | Observados (27/12, 16:58) |
+|---|---|---|
+| Domain Admins | `Administrator` | `Administrator` |
+| Enterprise Admins | `Administrator` | `Administrator` |
+| Schema Admins | `Administrator` | `Administrator` |
+| Administrators | `Administrator`, `Domain Admins`, `Enterprise Admins` | `Administrator`, `Domain Admins`, `Enterprise Admins` |
+| Group Policy Creator Owners | `Administrator` | `Administrator` |
+| Account Operators | vazio | vazio |
+| Server Operators | vazio | vazio |
+| Backup Operators | vazio | vazio |
+| Print Operators | vazio | vazio |
+| DnsAdmins | vazio | vazio |
+| `P-Gestao-Contas` | `adm.rui.valadas` | `adm.rui.valadas` |
+
+[FACTO] Os 11 correspondem. [LIMITAÇÃO] É uma comparação preliminar dos membros diretos, não a 1.ª auditoria.
+
+### 5. Ocorrências
+
+- [FACTO] **Palavra-passe recusada.** A primeira criação da `adm.rui.valadas` falhou: o texto que chegou ao DC tinha 8 caracteres, e o domínio recusou-o. A conta ficou, mesmo assim, criada, desativada e sem palavra-passe. Foi concluída com `Set-ADAccountPassword` e `Enable-ADAccount`.
+- [FACTO] Uma frase-passe de 30 caracteres também foi recusada; outra, de 29, foi aceite. [POR VERIFICAR] Não foi determinada a causa da recusa da frase-passe de 30 caracteres. O tamanho cumpria o mínimo de 16, mas a mensagem de erro é a mesma para tamanho, complexidade e histórico e não indica qual o requisito que falhou.
+- [DEDUÇÃO] **Cópia do gestor para a VM.** Numa tentativa chegaram 38 caracteres em vez de 30, ou seja, os 30 mais os 8 da primeira. É compatível com a VM colar primeiro o texto copiado antes. Pode explicar também as falhas de 26/12 (#176). Forma de controlo usada: ver o número de caracteres (`$w.Length`) antes de usar a palavra-passe.
+- [FACTO] **Duas contas do Wazuh no gestor.** Separadas em duas entradas: `pedro` (sistema, SSH) e `admin` (Dashboard e indexer). A do `admin` não foi trocada no Wazuh.
+
+### 6. Estado de cada parte
+
+| Parte | Estado |
+|---|---|
+| Estrutura, grupos, contas, SID e comparação preliminar dos membros | Concluído |
+| Permissões da `adm.rui.valadas` sobre `Colaboradores` e `Grupos` | [POR EXECUTAR]: a conta não tem, por agora, nenhuma permissão própria |
+| Limite da `adm.rui.valadas`: só executa o autorizado, e é-lhe recusado alterar o `P-Gestao-Contas` | [POR VERIFICAR]; condição de aceitação da estrutura |
+| Sorteio das anomalias, com o hash da chave | [POR EXECUTAR] |
+| Script e 1.ª auditoria, com os critérios AC-01 a AC-06 | [POR EXECUTAR] |
+
+### 7. Limitações
+
+- [LIMITAÇÃO] Os grupos não estão ligados a pastas nem a aplicações.
+- [LIMITAÇÃO] Não se verificou se os eventos de criação das contas e dos grupos chegaram ao Wazuh.
+- [LIMITAÇÃO] Nesta sessão não se mediu o desvio do OPNsense face às fontes externas, previsto na #176 para cada sessão, nem se reviu a margem do Windows 11.
+- [LIMITAÇÃO] O snapshot está no mesmo disco da VM: é um ponto de regresso, não uma cópia de segurança. Voltar a ele apaga tudo o que se fizer no DC depois.
+
+### 8. Estado no fim
+
+- O AD corresponde ao documento de referência quanto a contas, grupos e pertenças.
+- Pendentes novos:
+  - rever os snapshots do DC (7 de outubro ou anteriores), com a R3, em sessão própria;
+  - avaliar a troca da palavra-passe do `admin` do Wazuh, com a documentação da versão 4.14.
+- Pendentes das #176 e #177: mantêm-se, salvo a lista dos grupos privilegiados, fixada nesta entrada.
+- Próximo: permissões da `adm.rui.valadas` e prova do limite.
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.5.15, A.5.16, A.5.17, A.5.18, A.8.2, A.8.32.
+
+**English summary:** On 27 December 2026 the simulated company was created in Active Directory, without anomalies, after a snapshot of the powered-off domain controller. Four organisational units, fourteen groups with eleven nesting links matching the approved matrix, and ten accounts were created: seven active staff, two disabled leavers with no group, and one administration account. Account identifiers were collected; only the last part is published. The list of eleven privileged groups and their expected members was written before the comparison with the directory and formally approved just after it, unchanged; all eleven matched. This was a preliminary check, not the first audit. The administration account has not yet been granted the intended delegated permissions, and its limits are still to be tested. The draw of anomalies, the audit script and the first audit are also still to be done.
+
 ## Screenshots 
 ### 2026-09-23
 
