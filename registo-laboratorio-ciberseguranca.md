@@ -12244,6 +12244,91 @@ Cerca das 19:58, `Get-ADUser -Filter *` e `Get-ADServiceAccount -Filter *`: 6 co
 
 **English summary:** On 27 December 2026 the simulated company was created in Active Directory, without anomalies, after a snapshot of the powered-off domain controller. Four organisational units, fourteen groups with eleven nesting links matching the approved matrix, and ten accounts were created: seven active staff, two disabled leavers with no group, and one administration account. Account identifiers were collected; only the last part is published. The list of eleven privileged groups and their expected members was written before the comparison with the directory and formally approved just after it, unchanged; all eleven matched. This was a preliminary check, not the first audit. The administration account has not yet been granted the intended delegated permissions, and its limits are still to be tested. The draw of anomalies, the audit script and the first audit are also still to be done.
 
+## Entrada #179 — Sessão de 27/12/2026 (continuação): bloco 11.1 — permissões da conta de administração delegadas e limite testado
+
+**Data:** 2026-12-27.
+
+**Fase:** 11, bloco 11.1 (população e linha de base).
+
+**Máquinas usadas:** DC (PowerShell); Windows 11 (Dashboard do Wazuh, interface do OPNsense, PowerShell). OPNsense e Wazuh ligados.
+
+**Convenção:** a mesma da #155 a #178.
+
+**Objetivo:** dar à `adm.rui.valadas` só as permissões previstas e provar o limite, condição de aceitação da estrutura criada na #178.
+
+---
+
+### 1. Consulta prévia ao registo (R1)
+
+- Condição aplicável: `organizacao-simulada-acessos.md`, secção 8 (#177) — a conta cria, altera e desativa contas e gere os grupos F- e A-, sem poder alterar o `P-Gestao-Contas`. Não se encontrou outra.
+- [DECISÃO] Sem snapshot novo: as permissões retiram-se com um comando (`dsacls <OU> /R LAB\P-Gestao-Contas`), escrito antes da alteração. [LIMITAÇÃO] Reposição não ensaiada. Existe o snapshot do mesmo dia, anterior à criação das contas (#178).
+
+### 2. Desenho [DECISÃO]
+
+As permissões são dadas ao grupo `P-Gestao-Contas`, não à pessoa.
+
+| OU | Pode | Não pode |
+|---|---|---|
+| `Colaboradores` | Criar contas; ler e alterar os seus dados, incluindo ativar e desativar; repor palavras-passe | Apagar contas |
+| `Grupos` | Pôr e tirar membros | Criar ou apagar grupos |
+| `Administracao` e resto do domínio | Nada | — |
+
+Não apagar é deliberado: quem sai fica com a conta desativada, e o SID mantém-se para a auditoria.
+
+### 3. Configuração (cerca das 17:41) [FACTO]
+
+Quatro permissões, com `dsacls`: em `Colaboradores`, criar objetos do tipo utilizador, ler e escrever as propriedades desses objetos e repor palavras-passe; em `Grupos`, ler e escrever a lista de membros. Lidas a seguir em ambas as OU.
+
+### 4. Testes, executados com a credencial da `adm.rui.valadas` [FACTO]
+
+| N.º | Operação | Esperado | Resultado |
+|---|---|---|---|
+| 1 | Criar uma conta em `Colaboradores` | Permitido | Permitido |
+| 2 | Desativar e voltar a ativar uma conta criada por outrem (`sara.mourinha`) | Permitido | Permitido |
+| 3 | Pôr e tirar um membro no `F-Vendas` | Permitido | Permitido |
+| 4 | Repor a palavra-passe da `sara.mourinha` | Permitido | Permitido |
+| 5 | Acrescentar um membro ao `P-Gestao-Contas` | Recusado | Recusado |
+| 6 | Acrescentar um membro ao `Domain Admins` | Recusado | Recusado |
+| 7 | Desativar a `uteste`, fora da organização simulada | Recusado | Recusado |
+| 8 | Apagar uma conta criada por outrem | Recusado | Recusado |
+| 9 | Apagar uma conta criada por ela | Em aberto | Recusado |
+
+- As duas contas de teste (`teste.limite` e `teste.apagar`) foram apagadas no fim pela `Administrator`, com aprovação do Pedro. Verificação final: 10 contas, com os estados e grupos da #178.
+- [DECISÃO] A condição de aceitação fica cumprida para as operações testadas.
+
+### 5. Rasto no Wazuh
+
+- [FACTO] Criação de contas (evento 4720): 12 registos em 24 horas, os 12 esperados (9 colaboradores, `adm.rui.valadas` e 2 de teste), com horas coincidentes. Fecha, quanto à criação de contas, a limitação da #178.
+- [FACTO] O registo das 16:40:14 confirma que a `adm.rui.valadas` foi criada apesar da mensagem de erro (#178).
+- [FACTO] Ações da `adm.rui.valadas`: 10 registos, das 17:45:38 às 17:49:18, correspondentes aos testes 1 a 4, com a conta identificada como autora.
+- [FACTO] As cinco tentativas recusadas (testes 5 a 9) não aparecem nessa pesquisa.
+- [POR VERIFICAR] Se o DC não regista as recusas, ou se regista e o Wazuh não gera alerta. Fica para uma fase posterior: a melhoria da deteção está fora do eixo da Fase 11.
+
+### 6. Verificação da hora, prevista na #176 [FACTO]
+
+- Windows 11: Root Dispersion de 0,14 s (8,3 s a 26/12), stratum 5, a seguir o DC. A pendência fica fechada.
+- OPNsense: par ativo 188.241.16.61, stratum 2, `reach` 177 (7 das últimas 8 consultas com resposta), desvio de +4,271 ms.
+- A hierarquia manteve-se depois de desligar e voltar a ligar o lab.
+
+### 7. Limitações
+
+- [LIMITAÇÃO] Os testes cobrem nove operações, não todas as possíveis.
+- [LIMITAÇÃO] A `adm.rui.valadas` é dona das contas que criar e pode, em princípio, alterar as permissões delas. Não foi testado. Não afeta as 9 contas atuais, criadas pela `Administrator`.
+- [LIMITAÇÃO] Quem gere os grupos F- e A- pode atribuir acessos indevidos, incluindo à sua própria conta diária. Não se impede com estas permissões; é a auditoria que o deve detetar (AC-03 e AC-04).
+
+### 8. Estado no fim
+
+- Concluído: permissões da `adm.rui.valadas` e teste do limite.
+- [POR EXECUTAR], no 11.1: script de auditoria; sorteio das anomalias, com o hash da chave; 1.ª auditoria com os critérios AC-01 a AC-06.
+- Pendentes novos:
+  - decidir, no 11.2, se o procedimento de entrada transfere a propriedade das contas novas para os `Domain Admins`;
+  - registo e deteção das tentativas recusadas: transita para uma fase posterior.
+- Pendentes das #176 a #178: mantêm-se, salvo a margem do Windows 11 e a verificação da criação de contas no Wazuh.
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.5.15, A.5.18, A.8.2, A.8.15, A.8.17.
+
+**English summary:** Later on 27 December 2026 the administration account of the simulated company received its delegated permissions, granted to its group and limited to two organisational units: creating, changing and disabling staff accounts, resetting passwords and managing group membership, but not deleting. Nine operations were tested with that account's own credentials. The four expected to work did; the four expected to be refused were refused, including changing its own privileged group and Domain Admins; deleting an account it had created, whose outcome was not known beforehand, was also refused. Test accounts were removed afterwards. Wazuh recorded the successful actions with author and time, but the five refused attempts did not appear in the same search; whether they are logged at all is still to be checked. The account owns the accounts it creates, which could allow it to change their permissions; this was not tested. The audit script, the draw of anomalies and the first audit are still to be done.
+
 ## Screenshots 
 ### 2026-09-23
 

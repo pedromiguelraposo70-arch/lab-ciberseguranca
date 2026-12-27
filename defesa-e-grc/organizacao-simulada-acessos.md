@@ -3,7 +3,7 @@
 **Aprovação das decisões:** 2026-12-26, pelo Pedro (bloco 11.0, Entrada #177).
 **Para que serve:** é a referência escrita das três auditorias da Fase 11. O AD compara-se com este documento, e não o contrário.
 **Revisão:** só por decisão registada; no fecho da Fase 11 (11.5).
-**Estado:** contas, grupos e pertenças criados a 27/12/2026 (#178). As permissões da `adm.rui.valadas` ainda não foram atribuídas, e nenhum critério de auditoria foi aplicado.
+**Estado:** contas, grupos e pertenças criados a 27/12/2026 (#178). As permissões da `adm.rui.valadas` foram atribuídas e testadas em nove operações (#179). Nenhum critério de auditoria foi aplicado.
 
 **Decisões anteriores consultadas:** #107 (empresa, tamanho, âmbito; setor na adenda de 29/09), #108 (ativos e donos), política de controlo de acesso e passwords (papéis), planeamento da Fase 11 (secção 0). Mantêm-se todas.
 
@@ -106,14 +106,16 @@ Decisões anteriores consultadas: #125 e #142 (a `Administrator` é, à data de 
 | Conta | Utilização | Privilégio pretendido | Configurado e comprovado? |
 |---|---|---|---|
 | `rui.valadas` | Trabalho diário | Nenhum; membro de `F-Sistemas` | Sim: conta e pertença (#178) |
-| `adm.rui.valadas` | Criar, alterar e desativar contas; gerir os grupos F- e A- | Limitado às contas e grupos da empresa; não é Domain Admin | Conta (RID 1624) e pertença, sim (#178). Permissões e limite, não |
+| `adm.rui.valadas` | Criar, alterar e desativar contas; gerir os grupos F- e A- | Limitado às contas e grupos da empresa; não é Domain Admin | Conta (RID 1624), pertença e permissões, sim (#178, #179). Limite comprovado nas operações testadas |
 | `Administrator` | Emergência e manutenção do DC | Domain Admin | Existe e é Domain Admin; o uso só em emergência é uma regra, ainda não praticada |
 
 - A `adm.rui.valadas` pertence ao grupo `P-Gestao-Contas`, e é o seu único membro previsto. Conta, grupo (global) e pertença criados a 27/12/2026 (#178).
 - O `P-Gestao-Contas` só recebe contas `adm.`, nunca contas de utilização diária.
 - Estado esperado das três contas: ativas.
 - [LIMITAÇÃO] O nome do grupo não garante o limite. O limite depende das permissões atribuídas no AD, e só se afirma depois de verificado: o que a conta consegue fazer e o que lhe é recusado.
-- Requisito a verificar no 11.1: a `adm.rui.valadas` não pode alterar o próprio `P-Gestao-Contas`, para não aumentar os seus privilégios.
+- **Permissões delegadas ao `P-Gestao-Contas` (#179):** em `Colaboradores`, criar contas, alterar os seus dados, ativar, desativar e repor palavras-passe; em `Grupos`, gerir os membros. Não inclui apagar contas.
+- Requisito verificado a 27/12/2026 (#179): a `adm.rui.valadas` não pode alterar o próprio `P-Gestao-Contas`, para não aumentar os seus privilégios. Teste feito: acrescentar um membro ao grupo; recusado.
+- [LIMITAÇÃO] A `adm.rui.valadas` é dona das contas que criar e pode, em princípio, alterar as permissões delas. Não foi testado, e é uma questão diferente do limite sobre o `P-Gestao-Contas`.
 - [LIMITAÇÃO] A perda da `Administrator` continua sem solução de recuperação. A segunda conta de emergência decide-se no 11.4.
 
 **Grupos privilegiados e membros previstos (AC-05).** Lista fixada a 27/12/2026 (#178), antes da 1.ª auditoria. Não se altera para coincidir com o que a auditoria observar.
