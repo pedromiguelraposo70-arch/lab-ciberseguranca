@@ -1,0 +1,52 @@
+{
+  "versao": "R1, 2026-12-28 (documento de referencia: #177 a #179)",
+  "base": "OU=Empresa,OU=Lab,DC=lab,DC=local",
+  "colaboradores": [
+    { "num": "C01", "conta": "helena.prates",  "rid": 1615, "grupo": "F-Gerencia",         "saida": null },
+    { "num": "C02", "conta": "rui.valadas",    "rid": 1616, "grupo": "F-Sistemas",         "saida": null },
+    { "num": "C03", "conta": "marta.quintela", "rid": 1617, "grupo": "F-Vendas",           "saida": null },
+    { "num": "C04", "conta": "tiago.serrano",  "rid": 1618, "grupo": "F-Vendas",           "saida": null },
+    { "num": "C05", "conta": "nuno.barradas",  "rid": 1619, "grupo": "F-Armazem",          "saida": null },
+    { "num": "C06", "conta": "sara.mourinha",  "rid": 1620, "grupo": "F-Armazem",          "saida": null },
+    { "num": "C07", "conta": "teresa.lobato",  "rid": 1621, "grupo": "F-Contabilidade-RH", "saida": null },
+    { "num": "C08", "conta": "bruno.falcato",  "rid": 1622, "grupo": "F-Vendas",           "saida": "2026-09-30" },
+    { "num": "C09", "conta": "carla.rebocho",  "rid": 1623, "grupo": "F-Armazem",          "saida": "2026-11-13" }
+  ],
+  "administracao": [
+    { "conta": "adm.rui.valadas", "rid": 1624, "ativa": true },
+    { "conta": "Administrator",   "rid": 500,  "ativa": true }
+  ],
+  "especiais": [
+    { "conta": "Guest",      "rid": 501, "ativa": false, "servico": false },
+    { "conta": "krbtgt",     "rid": 502, "ativa": false, "servico": false },
+    { "conta": "uteste",     "rid": 1103, "ativa": true,  "servico": false },
+    { "conta": "svc_sql",    "rid": 1105, "ativa": true,  "servico": true, "excecao": "revisao no 11.5 (#177)" },
+    { "conta": "svc_legacy", "rid": 1106, "ativa": true,  "servico": true, "excecao": "revisao no 11.5 (#177)" },
+    { "conta": "svc_gmsa01", "rid": 1107, "ativa": true,  "servico": true, "uso": null },
+    { "conta": "svc_gmsa02", "rid": 1109, "ativa": true,  "servico": true, "uso": null }
+  ],
+  "grupos_funcao": ["F-Gerencia", "F-Sistemas", "F-Vendas", "F-Armazem", "F-Contabilidade-RH"],
+  "grupos_acesso": {
+    "A-Encomendas-L": ["F-Gerencia", "F-Contabilidade-RH"],
+    "A-Encomendas-E": ["F-Vendas", "F-Armazem"],
+    "A-Clientes-L":   ["F-Gerencia", "F-Contabilidade-RH"],
+    "A-Clientes-E":   ["F-Vendas"],
+    "A-Faturacao-L":  ["F-Gerencia"],
+    "A-Faturacao-E":  ["F-Contabilidade-RH"],
+    "A-RH-L":         ["F-Gerencia"],
+    "A-RH-E":         ["F-Contabilidade-RH"]
+  },
+  "grupos_privilegiados": {
+    "Domain Admins":               ["Administrator"],
+    "Enterprise Admins":           ["Administrator"],
+    "Schema Admins":               ["Administrator"],
+    "Administrators":              ["Administrator", "Domain Admins", "Enterprise Admins"],
+    "Group Policy Creator Owners": ["Administrator"],
+    "Account Operators":           [],
+    "Server Operators":            [],
+    "Backup Operators":            [],
+    "Print Operators":             [],
+    "DnsAdmins":                   [],
+    "P-Gestao-Contas":             ["adm.rui.valadas"]
+  }
+}

@@ -81,3 +81,22 @@ Publicado a 20/12/2026 (balanço 10.5). Os ficheiros do Wazuh foram copiados das
 - Não está publicado o bloco `<localfile>` do `ossec.conf` que faz o Wazuh ler `/var/log/lab-silencio.log` (resumido na #166).
 - A reprodução noutro ambiente exige também os certificados do indexer, o ID do agente do OPNsense (005) e as variáveis guestinfo do VMware, que dependem da instalação.
 - Os restantes rascunhos e os testes feitos fora do lab continuam em `claude/silencio/` e não são publicados.
+
+### `auditoria-acessos-v1.ps1` e `referencia-acessos.json` (Fase 11, bloco 11.1)
+
+**O que faz (simples):** compara as contas e os grupos do AD com uma lista do que está aprovado, e diz onde não batem certo. Aplica os seis critérios (AC-01 a AC-06) do documento da organização simulada. Cada resultado é CONFORME, CONSTATACAO (ALTA, MEDIA ou BAIXA) ou NAO_VERIFICAVEL; uma falha de leitura nunca conta como conforme. Só lê o AD: grava um relatório datado e não altera contas nem grupos. O script fica igual nas três auditorias da Fase 11; a referência só muda por decisão registada.
+
+**Entradas do registo relacionadas:** #180 (construção e teste), #177 a #179 (organização, contas, grupos e permissões que servem de referência).
+
+**Onde vive / como corre:** no DC, em `C:\auditoria\`, com os dois ficheiros na mesma pasta. Corre-se à mão, no PowerShell: `C:\auditoria\auditoria-acessos-v1.ps1`. Cada execução grava `auditorias\acessos-AAAAMMDD-HHMMSS.txt` na pasta do utilizador. Código de saída: `0` tudo conforme; `1` há constatações; `2` sem constatações, mas com critérios não verificáveis. Não pede nem guarda passwords.
+
+| Ficheiro | SHA-256 |
+|---|---|
+| `auditoria-acessos-v1.ps1` | `2ac3f68805200f044ad94a5503454fc19b44885df13fad39a1b0f7fbdafbf353` |
+| `referencia-acessos.json` (R1) | `9595b726453363ea5bc9298ab1fd66bff8bba1a7fb80b1ff3371316cb7643243` |
+
+O relatório mostra estes hashes, calculados após normalização dos fins de linha. O `Get-FileHash` no Windows calcula o hash sobre o conteúdo efetivo dos ficheiros, incluindo os fins de linha, pelo que apresenta valores diferentes.
+
+**Limitações:** no AD do lab, a deteção só foi provada para um tipo de erro (AC-03); os outros foram testados num AD simulado, sem validação independente. As restantes limitações vão impressas no próprio relatório.
+
+**Só para uso no lab:** a referência descreve a organização simulada, com nomes fictícios.

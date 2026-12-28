@@ -12329,6 +12329,102 @@ Quatro permissões, com `dsacls`: em `Colaboradores`, criar objetos do tipo util
 
 **English summary:** Later on 27 December 2026 the administration account of the simulated company received its delegated permissions, granted to its group and limited to two organisational units: creating, changing and disabling staff accounts, resetting passwords and managing group membership, but not deleting. Nine operations were tested with that account's own credentials. The four expected to work did; the four expected to be refused were refused, including changing its own privileged group and Domain Admins; deleting an account it had created, whose outcome was not known beforehand, was also refused. Test accounts were removed afterwards. Wazuh recorded the successful actions with author and time, but the five refused attempts did not appear in the same search; whether they are logged at all is still to be checked. The account owns the accounts it creates, which could allow it to change their permissions; this was not tested. The audit script, the draw of anomalies and the first audit are still to be done.
 
+## Entrada #180 — Sessão de 28/12/2026: bloco 11.1 — script de auditoria de acessos escrito e testado no DC; token do GitHub exposto e substituído
+
+**Data:** 2026-12-28.
+
+**Fase:** 11, bloco 11.1 (população e linha de base).
+
+**Máquinas usadas:** DC (PowerShell); Windows 11 (Dashboard do Wazuh, interface do OPNsense). OPNsense e Wazuh ligados.
+
+**Convenção:** a mesma da #155 a #179.
+
+**Objetivo:** ter um script que compare o AD com a referência aprovada pelos seis critérios (AC-01 a AC-06), e provar que dá conforme quando está certo e que deteta uma diferença quando existe.
+
+---
+
+### 1. Início de sessão [FACTO]
+
+- **R5** (14:36, sem VMs ligadas): `/` 83,59% (aviso), `/home` 72,52%, `/mnt/VMs` 72,22%.
+- Lab em estado `operacional` às 14:44.
+- **Regra 3.2, revisão de alertas** desde a última revisão (27/12, 12:57) até cerca das 14:49: Suricata 0; regras próprias de nível 10 ou superior 0. Controlo: canário com 22 registos entre as 12:57 e as 14:46 de 27/12, e 51 nas últimas 24 horas.
+- **Hora:** OPNsense com o par ativo 188.241.16.61, stratum 2, `reach` 377 (as últimas 8 consultas com resposta), desvio de +1,300 ms.
+
+### 2. Consulta prévia ao registo (R1)
+
+- Condições aplicáveis: `organizacao-simulada-acessos.md` (#177 a #179) como referência; lista dos grupos privilegiados fixada na #178. Não se encontrou nenhuma condição sobre a execução de scripts no DC.
+- [DECISÃO] Sem snapshot novo. O script só lê o AD. O erro propositado (secção 5) é uma única pertença, reversível com um comando escrito antes da alteração, como na exceção da #171.
+
+### 3. O script [DECISÃO]
+
+- `auditoria-acessos-v1.ps1`: as verificações. Fica igual nas três auditorias da fase.
+- `referencia-acessos.json` (versão R1): o que é esperado. Só muda por decisão registada.
+- As contas identificam-se pelo RID, não pelo nome.
+- Resultados: conforme, constatação (alta, média ou baixa) ou não verificável. Uma falha de leitura nunca conta como conforme.
+- Cada execução grava um relatório datado, com o SHA-256 do script e da referência.
+
+**Revisão antes de executar:**
+
+- [FACTO] A referência foi comparada por programa com o documento da organização: 9 colaboradores, 11 ligações da matriz, 11 grupos privilegiados e 8 contas especiais, tudo igual.
+- [FACTO] Os RID de cinco contas especiais (`uteste`, `svc_sql`, `svc_legacy`, `svc_gmsa01` e `svc_gmsa02`) não estavam no documento. Foram lidos no DC nesta sessão e acrescentados à secção 9. [LIMITAÇÃO] Nestas cinco, a origem do RID é o próprio AD; os nomes e os estados já estavam documentados.
+- [FACTO] Defeito corrigido antes da execução: no dia da saída de um colaborador, a conta já desativada era dada como falha, quando o AC-02 dá prazo até ao fim do dia.
+- [FACTO] Testado primeiro fora do lab, com um AD simulado: caso limpo, vários erros, falha de leitura e dia de saída. Resultados conformes ao previsto.
+- [DECISÃO] O Pedro fechou a R1 e autorizou a execução no DC, só em leitura.
+
+### 4. Execução na linha de base do AD [FACTO]
+
+Os ficheiros no DC foram comparados por SHA-256 com os aprovados: conteúdo igual, só com o fim de linha do Windows.
+
+| | Previsto | Obtido (15:13) |
+|---|---|---|
+| Conformes | 62 | 62 |
+| Constatações | 2 | 2 |
+| Não verificáveis | 0 | 0 |
+
+As duas constatações já eram conhecidas (#177): `svc_gmsa01` e `svc_gmsa02`, sem utilização identificada na referência. O script lê essa informação na referência; não verifica no AD se as contas são usadas.
+
+### 5. Prova de que o script deteta uma diferença [FACTO]
+
+Erro propositado, aprovado pelo Pedro: o `tiago.serrano` (vendas) acrescentado ao `F-Contabilidade-RH`. O resultado foi previsto por escrito antes da execução.
+
+| Execução | Conformes | Constatações | Resultado |
+|---|---|---|---|
+| Linha de base (15:13) | 62 | 2 | Como previsto |
+| Com o erro (15:15) | 61 | 3 | Como previsto: `(MEDIA) AC-03 - tiago.serrano esta em F-Contabilidade-RH e nao devia` |
+| Depois de desfazer (cerca das 15:17) | 62 | 2 | Como previsto |
+
+[FACTO] O comando de desfazer foi executado uma vez antes de o erro ser criado, por ter sido apresentado cedo demais. Não teve efeito. O erro foi depois criado, detetado pelo script e desfeito; a execução seguinte voltou a dar 62 conformes e 2 constatações, como no início.
+
+### 6. Token do GitHub exposto (27/12)
+
+- [FACTO] Cerca das 18:26, ao enviar a #179, um token de acesso ao GitHub foi colado no campo do nome de utilizador, que mostra o que se escreve, e depois no chat. Era um token clássico, com acesso a todos os repositórios da conta.
+- [FACTO] Revogado cerca das 18:32. Substituído por um token limitado a este repositório, só com leitura e escrita de conteúdos e validade de 90 dias, guardado no Bitwarden. O acesso com o token novo foi testado com `git push --dry-run`.
+- [DECISÃO] Prevenção: o nome de utilizador passou a estar no endereço do repositório remoto. O git só pede a palavra-passe, num campo que não mostra o que se escreve.
+- [LIMITAÇÃO] Não se verificou se o token foi usado por terceiros durante os cerca de 6 minutos.
+- Repete o padrão das #149, #170 e #176: credenciais coladas ou mostradas onde não deviam. Desta vez a prevenção não depende só de atenção.
+
+### 7. Documentos alterados
+
+- `scripts/`: `auditoria-acessos-v1.ps1` e `referencia-acessos.json` (novos); `README.md`.
+- `defesa-e-grc/organizacao-simulada-acessos.md`: coluna RID na secção 9, linha de estado e, na secção 4, a verificação da chave clarificada (o AD tem todas as anomalias da chave, e só essas; a chave só se revela depois de concluída a auditoria).
+
+### 8. Limitações
+
+- [LIMITAÇÃO] No AD verdadeiro, a deteção só está provada para um tipo de erro (AC-03). Os outros foram testados apenas num AD simulado, pela assistente que escreveu o script. Não houve validação independente da lógica dos critérios.
+- [LIMITAÇÃO] O script verifica pertenças e estados; não verifica o acesso a ficheiros ou aplicações, nem permissões dadas diretamente nas OU (como as da #179).
+- [LIMITAÇÃO] No AC-06, confirma que a exceção está escrita, mas não se as condições dela são cumpridas.
+- [LIMITAÇÃO] Esta sessão não corresponde à 1.ª auditoria. Foi a preparação e o teste do instrumento; ainda não houve a avaliação do Pedro como auditor.
+
+### 9. Estado no fim
+
+- Concluído: script escrito, executado na linha de base do AD e testado com um erro propositado. A 1.ª auditoria ainda não foi realizada.
+- [POR EXECUTAR], no 11.1: sorteio das anomalias, com o hash da chave em commit antes da auditoria; 1.ª auditoria.
+- Pendentes das #176 a #179: mantêm-se.
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.5.15, A.5.16, A.5.17, A.5.18, A.8.2, A.8.17.
+
+**English summary:** On 28 December 2026 an access audit script was written and run on the domain controller. It only reads Active Directory and compares it with a separate, approved reference file, using the six criteria. On the directory's baseline it returned 62 compliant results and two already known findings, the two managed service accounts with no use recorded in the reference. A deliberate error, one salesperson added to the accounting group, was detected as predicted, and the result returned to the baseline once it was undone. On the real directory, detection has been shown for one type of error only; the others were tested on a simulated directory by the assistant that wrote the script, without independent validation. The entry also records a GitHub token exposed on 27 December: it was revoked within about six minutes and replaced by one limited to this repository. The draw of anomalies and the first audit are still to be done.
+
 ## Screenshots 
 ### 2026-09-23
 

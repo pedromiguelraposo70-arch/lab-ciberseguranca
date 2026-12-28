@@ -3,7 +3,7 @@
 **Aprovação das decisões:** 2026-12-26, pelo Pedro (bloco 11.0, Entrada #177).
 **Para que serve:** é a referência escrita das três auditorias da Fase 11. O AD compara-se com este documento, e não o contrário.
 **Revisão:** só por decisão registada; no fecho da Fase 11 (11.5).
-**Estado:** contas, grupos e pertenças criados a 27/12/2026 (#178). As permissões da `adm.rui.valadas` foram atribuídas e testadas em nove operações (#179). Nenhum critério de auditoria foi aplicado.
+**Estado:** contas, grupos e pertenças criados a 27/12/2026 (#178). As permissões da `adm.rui.valadas` foram atribuídas e testadas em nove operações (#179). O script de auditoria foi testado com os seis critérios a 28/12/2026 (#180). A 1.ª auditoria ainda não foi realizada.
 
 **Decisões anteriores consultadas:** #107 (empresa, tamanho, âmbito; setor na adenda de 29/09), #108 (ativos e donos), política de controlo de acesso e passwords (papéis), planeamento da Fase 11 (secção 0). Mantêm-se todas.
 
@@ -42,7 +42,7 @@ Micro-empresa fictícia, sem nome («a empresa»). Pequeno retalhista com vendas
 - Só podem afetar a organização simulada: contas de colaboradores e ex-colaboradores, `adm.rui.valadas`, grupos F- e A-, `P-Gestao-Contas` e contas criadas pelo próprio sorteio. Nunca afetam as contas da secção 9 nem os grupos predefinidos do Windows e do domínio, incluindo `Domain Admins`.
 - O sorteio altera só o AD, nunca este documento.
 - A chave fica fora da documentação a auditar e não é revelada ao auditor antes da conclusão da auditoria. O seu hash é registado numa entrada do diário, com commit e push antes da auditoria. [LIMITAÇÃO] Permite verificar se a chave foi alterada; não prova que o sorteio foi justo nem que as anomalias foram bem introduzidas.
-- Depois do sorteio, o AD é comparado com a chave, sem revelar o conteúdo ao auditor antes da auditoria.
+- Depois do sorteio, confirma-se que o AD tem todas as anomalias da chave, e só essas, sem revelar o seu conteúdo ao auditor antes da conclusão da auditoria.
 - As contas dos dois ex-colaboradores têm situações diferentes e verificáveis.
 
 ## 5. Lista de RH
@@ -138,17 +138,18 @@ Decisões anteriores consultadas: #125 e #142 (a `Administrator` é, à data de 
 
 [FACTO] Listadas no DC a 26/12, cerca das 19:58 (`Get-ADUser`, `Get-ADServiceAccount`): 6 contas de utilizador e 2 gMSA, as esperadas pelo registo.
 
-| Conta | Tipo | Estado esperado | Responsável | Justificação |
-|---|---|---|---|---|
-| `Administrator` | Incorporada, privilegiada | Ativa | Administração de sistemas | Emergência e manutenção do DC |
-| `Guest` | Incorporada | **Desativada** | Administração de sistemas | Vem com o Windows; não se usa |
-| `krbtgt` | De sistema | **Desativada** (normal) | Administração de sistemas | Conta especial do Kerberos, usada pelo KDC. Não pode ser eliminada nem ativada no AD: o estado é imposto pelo sistema, não por política |
-| `uteste` | Técnica, de teste | Ativa | Administração de sistemas | Testes do lab e exercício de saída (11.3) |
-| `svc_sql` | De serviço | Ativa | Administração de sistemas | Exceção formal (secção 10) |
-| `svc_legacy` | De serviço | Ativa | Administração de sistemas | Exceção formal (secção 10) |
-| `svc_gmsa01` | De serviço, gerida (gMSA) | Ativa | Administração de sistemas | Demonstração da 9.1; sem utilização identificada |
-| `svc_gmsa02` | De serviço, gerida (gMSA) | Ativa | Administração de sistemas | Demonstração do método completo; sem utilização identificada |
+| Conta | RID | Tipo | Estado esperado | Responsável | Justificação |
+|---|---|---|---|---|---|
+| `Administrator` | 500 | Incorporada, privilegiada | Ativa | Administração de sistemas | Emergência e manutenção do DC |
+| `Guest` | 501 | Incorporada | **Desativada** | Administração de sistemas | Vem com o Windows; não se usa |
+| `krbtgt` | 502 | De sistema | **Desativada** (normal) | Administração de sistemas | Conta especial do Kerberos, usada pelo KDC. Não pode ser eliminada nem ativada no AD: o estado é imposto pelo sistema, não por política |
+| `uteste` | 1103 | Técnica, de teste | Ativa | Administração de sistemas | Testes do lab e exercício de saída (11.3) |
+| `svc_sql` | 1105 | De serviço | Ativa | Administração de sistemas | Exceção formal (secção 10) |
+| `svc_legacy` | 1106 | De serviço | Ativa | Administração de sistemas | Exceção formal (secção 10) |
+| `svc_gmsa01` | 1107 | De serviço, gerida (gMSA) | Ativa | Administração de sistemas | Demonstração da 9.1; sem utilização identificada |
+| `svc_gmsa02` | 1109 | De serviço, gerida (gMSA) | Ativa | Administração de sistemas | Demonstração do método completo; sem utilização identificada |
 
+- **RID:** lidos no DC a 28/12/2026 (#180), depois de os nomes e os estados estarem aprovados. Identificam a conta mesmo que o nome mude.
 - **Regra:** uma conta que não esteja na lista de RH, na secção 8 nem nesta tabela é uma constatação. Uma conta com estado diferente do esperado também.
 - «Responsável» é quem gere a conta, não necessariamente quem a usa nem o dono funcional.
 - `svc_gmsa01` e `svc_gmsa02`: não se alteram agora; a 1.ª auditoria avalia-as. Pode concluir que não há utilização identificada no cenário documentado, mas não que ficou provada a ausência de qualquer utilização.
