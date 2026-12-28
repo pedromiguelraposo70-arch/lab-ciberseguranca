@@ -3,7 +3,7 @@
 **Aprovação das decisões:** 2026-12-26, pelo Pedro (bloco 11.0, Entrada #177).
 **Para que serve:** é a referência escrita das três auditorias da Fase 11. O AD compara-se com este documento, e não o contrário.
 **Revisão:** só por decisão registada; no fecho da Fase 11 (11.5).
-**Estado:** contas, grupos e pertenças criados a 27/12/2026 (#178). As permissões da `adm.rui.valadas` foram atribuídas e testadas em nove operações (#179). O script de auditoria foi testado com os seis critérios a 28/12/2026 (#180). A 1.ª auditoria ainda não foi realizada.
+**Estado:** contas, grupos e pertenças criados a 27/12/2026 (#178). As permissões da `adm.rui.valadas` foram atribuídas e testadas em nove operações (#179). O script de auditoria foi testado com os seis critérios a 28/12/2026 (#180). As anomalias foram sorteadas e aplicadas no AD a 28/12/2026 (#181), por isso o AD já não corresponde, de propósito, a este documento. A 1.ª auditoria ainda não foi realizada.
 
 **Decisões anteriores consultadas:** #107 (empresa, tamanho, âmbito; setor na adenda de 29/09), #108 (ativos e donos), política de controlo de acesso e passwords (papéis), planeamento da Fase 11 (secção 0). Mantêm-se todas.
 

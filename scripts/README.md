@@ -100,3 +100,17 @@ O relatório mostra estes hashes, calculados após normalização dos fins de li
 **Limitações:** no AD do lab, a deteção só foi provada para um tipo de erro (AC-03); os outros foram testados num AD simulado, sem validação independente. As restantes limitações vão impressas no próprio relatório.
 
 **Só para uso no lab:** a referência descreve a organização simulada, com nomes fictícios.
+
+### `sorteio-anomalias-v1.ps1` (Fase 11, bloco 11.1)
+
+**O que faz (simples):** prepara a auditoria de acessos. Confirma que o AD está na linha de base, escolhe ao acaso entre 5 e 8 anomalias (contas órfãs, privilégios indevidos, ex-colaboradores ativos, aninhamento), guarda-as numa chave e aplica-as no AD. No ecrã mostra só `CONFERE` ou `NAO CONFERE` e a impressão digital da chave, sem apresentar o número nem o conteúdo das anomalias sorteadas.
+
+**Altera o AD.** Cria contas, repõe a palavra-passe e ativa a conta de um ex-colaborador, e junta contas e grupos a grupos. Não apaga nada. Só atua com `-Executar`, e recusa-se a correr se já existir uma chave. Exige snapshot do DC antes.
+
+**Entradas do registo relacionadas:** #181 (execução), #180 (script de auditoria), #177 (regras do sorteio).
+
+**Onde vive / como corre:** no DC, em `C:\auditoria\`, com o script de auditoria e a referência na mesma pasta. Corre-se uma vez, com `C:\auditoria\sorteio-anomalias-v1.ps1 -Executar`. Se der `NAO CONFERE`, repõe-se o snapshot e repete-se; todas as execuções ficam registadas. A chave fica em `C:\sorteio\chave.json` e não deve ser aberta nem publicada antes de concluída a auditoria. SHA-256 do script: `c5d49b9aa45d443e9dec963b53003a04687855b0033b174d1cac565d33982588`.
+
+**Limitações:** `CONFERE` é a verificação do próprio script: compara contas de utilizador, o seu estado e os membros diretos dos grupos, e não vê permissões nem outros atributos. Sem validação independente.
+
+**Só para uso no lab:** introduz falhas de propósito numa organização simulada. Não correr noutro domínio.

@@ -12425,6 +12425,75 @@ Erro propositado, aprovado pelo Pedro: o `tiago.serrano` (vendas) acrescentado a
 
 **English summary:** On 28 December 2026 an access audit script was written and run on the domain controller. It only reads Active Directory and compares it with a separate, approved reference file, using the six criteria. On the directory's baseline it returned 62 compliant results and two already known findings, the two managed service accounts with no use recorded in the reference. A deliberate error, one salesperson added to the accounting group, was detected as predicted, and the result returned to the baseline once it was undone. On the real directory, detection has been shown for one type of error only; the others were tested on a simulated directory by the assistant that wrote the script, without independent validation. The entry also records a GitHub token exposed on 27 December: it was revoked within about six minutes and replaced by one limited to this repository. The draw of anomalies and the first audit are still to be done.
 
+## Entrada #181 — Sessão de 28/12/2026 (continuação): bloco 11.1 — anomalias sorteadas e aplicadas no AD, com a impressão digital da chave registada antes da 1.ª auditoria
+
+**Data:** 2026-12-28.
+
+**Fase:** 11, bloco 11.1 (população e linha de base).
+
+**Máquinas usadas:** DC (PowerShell); anfitrião (VMware e terminal).
+
+**Convenção:** a mesma da #155 a #180.
+
+**Objetivo:** introduzir no AD anomalias escolhidas ao acaso, sem que o auditor (Pedro) conheça as anomalias concretas sorteadas, e deixar registada a impressão digital da chave antes da auditoria.
+
+---
+
+### 1. Consulta prévia ao registo (R1)
+
+- #142: snapshot do DC só com a VM desligada. Cumprido.
+- #177: tipos de anomalia, contas e grupos que podem ser afetados, e regras da chave (`organizacao-simulada-acessos.md`, secção 4).
+- [DECISÃO] Snapshot obrigatório desta vez. São várias alterações que ninguém conhece, por isso não se desfazem facilmente à mão. A exceção usada na #180 não se aplica.
+
+### 2. Preparação, antes do sorteio
+
+- [DECISÃO] O Pedro aprovou três pontos: sorteio feito por um script que não mostra o resultado; chave guardada no DC, sem ser aberta; snapshot antes.
+- [FACTO] Script `sorteio-anomalias-v1.ps1`, SHA-256 `c5d49b9aa45d443e9dec963b53003a04687855b0033b174d1cac565d33982588`, apresentado ao Pedro e aprovado antes de correr. O ficheiro no DC foi comparado por hash: conteúdo igual, só com o fim de linha do Windows.
+- O que o script faz: confirma que o AD está na linha de base; sorteia entre 5 e 8 anomalias, com pelo menos uma de cada tipo (conta órfã, privilégio indevido, ex-colaborador ativo, aninhamento); guarda a chave; aplica as alterações; compara o AD com a chave. A chave inclui um código ao acaso, para não se poder deduzir o conteúdo a partir da impressão digital.
+- [FACTO] Testado num AD simulado: 200 sorteios, todos com os quatro tipos, sem tocar nas contas especiais nem nos grupos predefinidos, e com todas as anomalias detetadas pelo script de auditoria. Falhas provocadas de três maneiras: sempre «NAO CONFERE».
+- [FACTO] `/home`, às 18:41: 25,9% de espaço livre em relação à capacidade total (R4, mínimo de 10%); ocupação de 72,89%, calculada como usado/(usado + livre) (R5). Os valores não somam 100% porque o espaço reservado para o sistema não entra no espaço disponível indicado pelo `df`.
+- [FACTO] DC desligado. Snapshot `2026-12-28-antes-sorteio`, confirmado com `vmrun listSnapshots` (9 no total). É o ponto de regresso à linha de base.
+
+### 3. Execução do sorteio [FACTO]
+
+- Uma única execução, às 18:50:07.
+- Resultado apresentado: «CONFERE: o AD tem todas as anomalias da chave, e so essas.»
+- **Impressão digital da chave (SHA-256):** `bc6dcd63fdb19de70b0c0fc6a2b7f426c594d07ea35256d7f1b54ed03ffbd183`
+- Chave em `C:\sorteio\chave.json`, no DC.
+- O número de anomalias e o seu conteúdo não foram apresentados, nem ao Pedro nem à assistente.
+
+### 4. Regras até à conclusão da 1.ª auditoria [DECISÃO]
+
+- A chave não se abre.
+- Os eventos do DC no Wazuh, a partir das 18:50 de 28/12, não se consultam.
+- O auditor (Pedro) só examina o AD no âmbito da auditoria.
+- Esta entrada fica com commit e push antes de a auditoria começar.
+- O cumprimento destas regras declara-se na entrada da auditoria, e não aqui.
+
+### 5. Documentos alterados
+
+- `scripts/`: `sorteio-anomalias-v1.ps1` (novo); `README.md`.
+- `defesa-e-grc/organizacao-simulada-acessos.md`: linha de estado.
+
+### 6. Limitações
+
+- [LIMITAÇÃO] Não consultar a chave é uma regra de procedimento, não uma garantia técnica de que o auditor desconhece as anomalias. O Pedro é administrador do DC e pode abri-la.
+- [LIMITAÇÃO] O Pedro teve acesso ao script e pode conhecer os tipos de anomalia possíveis; não conhece as que saíram.
+- [LIMITAÇÃO] «CONFERE» é o resultado do mecanismo de confirmação do próprio script. Compara as contas de utilizador, o seu estado e os membros diretos dos grupos do domínio. Não vê permissões nem outros atributos, e não é prova independente de que o sorteio foi ao acaso ou de que não houve outras alterações.
+- [LIMITAÇÃO] A impressão digital permite verificar se a chave foi alterada; não prova que o sorteio foi justo.
+- [LIMITAÇÃO] A chave existe só no DC. Repor um snapshot anterior ao sorteio apaga-a.
+- [LIMITAÇÃO] Os scripts de sorteio e de auditoria foram escritos pela mesma assistente, sem validação independente.
+
+### 7. Estado no fim
+
+- Concluído: sorteio aplicado e impressão digital registada. O AD deixou de estar na linha de base, de propósito.
+- [POR EXECUTAR], no 11.1: 1.ª auditoria com os critérios AC-01 a AC-06; no fim, abertura da chave e comparação.
+- Pendentes das #176 a #180: mantêm-se.
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.5.15, A.5.16, A.5.18, A.8.2.
+
+**English summary:** Later on 28 December 2026, anomalies were drawn at random and applied to the simulated company in Active Directory, in preparation for the first access audit. A snapshot of the domain controller was taken first, with the machine off. The script ran once, reported that the directory matched the key, and showed neither the number nor the content of the anomalies. Only the SHA-256 fingerprint of the key is recorded here, so that any later change to the key can be noticed. Not opening the key is a procedural rule, not a technical guarantee, and the match is the script's own check, not independent proof. The first audit has not been carried out.
+
 ## Screenshots 
 ### 2026-09-23
 
