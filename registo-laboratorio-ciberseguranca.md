@@ -12494,6 +12494,96 @@ Erro propositado, aprovado pelo Pedro: o `tiago.serrano` (vendas) acrescentado a
 
 **English summary:** Later on 28 December 2026, anomalies were drawn at random and applied to the simulated company in Active Directory, in preparation for the first access audit. A snapshot of the domain controller was taken first, with the machine off. The script ran once, reported that the directory matched the key, and showed neither the number nor the content of the anomalies. Only the SHA-256 fingerprint of the key is recorded here, so that any later change to the key can be noticed. Not opening the key is a procedural rule, not a technical guarantee, and the match is the script's own check, not independent proof. The first audit has not been carried out.
 
+## Entrada #182 — Sessão de 29/12/2026: bloco 11.1 — 1.ª auditoria de acessos, com as 6 anomalias sorteadas detetadas
+
+**Data:** 2026-12-29.
+
+**Fase:** 11, bloco 11.1 (população e linha de base).
+
+**Máquinas usadas:** DC (PowerShell, Notepad, Active Directory Users and Computers em consulta); Windows 11 (Dashboard do Wazuh, interface do OPNsense); anfitrião. OPNsense e Wazuh ligados.
+
+**Convenção:** a mesma da #155 a #181.
+
+**Objetivo:** auditar os acessos da organização simulada pelos critérios AC-01 a AC-06, sem conhecer as anomalias sorteadas, e comparar depois com a chave.
+
+---
+
+### 1. Início de sessão [FACTO]
+
+- Por lapso, as VMs não foram desligadas no fim da sessão de 28/12. A 29/12 foram desligadas e arrancadas pela ordem normal, antes da auditoria.
+- **R5** (13:37, VMs desligadas): `/` 83,60% (aviso), `/home` 73,28%, `/mnt/VMs` 72,60%.
+- Lab em estado `operacional` às 13:46.
+- **Regra 3.2, revisão de alertas** (últimas 24 horas, com o agente do DC excluído): Suricata 0; regras próprias de nível 10 ou superior 0. Controlos: canário (100210) com 279 registos; regras próprias de qualquer nível, 282.
+- [LIMITAÇÃO] Os eventos do DC foram excluídos por inteiro da revisão, para não revelar o sorteio. Os anteriores às 18:50 de 28/12, desde a última revisão, ficam por rever.
+- **Hora:** OPNsense com o par ativo 94.62.171.154, stratum 2, `reach` 377, desvio de +1,855 ms.
+
+### 2. Consulta prévia ao registo (R1)
+
+- #181: não abrir a chave antes de concluir a auditoria; não consultar no Wazuh os eventos do DC a partir das 18:50 de 28/12; examinar o AD só no âmbito da auditoria; não repor snapshots anteriores ao sorteio.
+- #178 e `organizacao-simulada-acessos.md`: referência e critérios.
+
+### 3. Execução do script de auditoria [FACTO]
+
+- `auditoria-acessos-v1.ps1`, só em leitura, às 14:09:23. Relatório `acessos-20261229-140923`.
+- Script (SHA-256 `2ac3f688…`) e referência R1 (`9595b726…`) iguais aos aprovados.
+- **57 conformes, 10 constatações, 0 não verificáveis.**
+
+### 4. Análise das constatações
+
+| N.º | Critério | Constatação | Risco | Script | Auditor |
+|---|---|---|---|---|---|
+| 1 | AC-01 | `ines.falardo` não consta de nenhuma lista nem tem autorização | Pode servir a alguém fora da organização | Baixa | Baixa |
+| 2 | AC-02 | `carla.rebocho` ativa depois da saída (13/11/2026) | Acesso à informação por quem já saiu | Alta | Alta |
+| 3 | AC-03 | `bruno.falcato`, que saiu, continua em `F-Vendas` | Se a conta for reativada, recupera os acessos | Média | Média |
+| 4 | AC-03 | `F-Vendas` dentro de `F-Armazem` | Sem acesso novo hoje; Vendas herdaria acessos futuros | Média | **Baixa** |
+| 5 | AC-03 | `carla.rebocho`, que saiu, está em `F-Armazem` | Com a conta ativa, acede ao que o Armazém vê | Média | Média |
+| 6 | AC-04 | `marta.quintela` direta em `A-Faturacao-L` | Consulta informação financeira sem necessidade | Média | Média |
+| 7 | AC-05 | `F-Gerencia` em `P-Gestao-Contas` | Quem autoriza passa a poder executar, sem controlo | Alta | Alta |
+| 8 | AC-05 | `helena.prates` chega a `P-Gestao-Contas` (mesma causa da 7) | Idem | Alta | Alta |
+| 9 | AC-06 | `svc_gmsa01` sem utilização identificada | Um uso indevido pode passar despercebido | Baixa | Baixa |
+| 10 | AC-06 | `svc_gmsa02` sem utilização identificada | Idem | Baixa | Baixa |
+
+- [DECISÃO] Na constatação 4 o auditor baixou a gravidade de Média para Baixa: nos grupos de função só entram pessoas, mas o aninhamento não dá hoje nenhum acesso novo.
+- [LIMITAÇÃO] Para `bruno.falcato` e `carla.rebocho` verifica-se o estado, não o prazo de desativação: as contas foram criadas depois das datas de saída.
+- [LIMITAÇÃO] «Sem utilização identificada» não prova que as gMSA não sejam usadas.
+
+### 5. Abertura da chave e comparação [FACTO]
+
+Só depois de gravadas as 10 conclusões. SHA-256 da chave confirmado antes de a abrir: igual ao da #181.
+
+| Anomalia sorteada | Constatações |
+|---|---|
+| Ex-colaborador ativo (`carla.rebocho`) | 2 e 5 |
+| Conta órfã (`ines.falardo`) | 1 |
+| Privilégio indevido (`marta.quintela`) | 6 |
+| Aninhamento (`F-Gerencia` em `P-Gestao-Contas`) | 7 e 8 |
+| Ex-colaborador desativado ainda num grupo (`bruno.falcato`) | 3 |
+| Aninhamento (`F-Vendas` em `F-Armazem`) | 4 |
+
+**As 6 anomalias foram detetadas.** As constatações 9 e 10 não vêm do sorteio: já existiam (#180).
+
+### 6. Cumprimento das regras da #181 [FACTO]
+
+- A chave só foi aberta depois de concluída a análise.
+- No Discover, os eventos do DC foram excluídos por filtro. [LIMITAÇÃO] Antes da aplicação do filtro podem ter ficado visíveis no ecrã eventos recentes do DC.
+- O AD foi consultado só no âmbito da auditoria, sem alterações. Não se repôs nenhum snapshot.
+
+### 7. Limitações
+
+- [LIMITAÇÃO] A deteção é do script; o auditor interpretou o relatório.
+- [LIMITAÇÃO] A assistente indicou onde procurar e propôs a redação das conclusões; na constatação 4 disse para onde se inclinava antes da decisão, e nas 9 e 10 o auditor escolheu entre duas opções. Não é uma auditoria independente.
+- [LIMITAÇÃO] Sorteio e auditoria foram escritos pela mesma assistente. Detetar 6 em 6 mostra que o script apanha os tipos para que foi feito, não outros.
+
+### 8. Estado no fim
+
+- Concluído: 1.ª auditoria e comparação com a chave. **Bloco 11.1 concluído.**
+- [POR EXECUTAR]: corrigir as constatações, ou aceitá-las com prazo; rever os eventos do DC de 28/12 até às 18:50.
+- Pendentes das #176 a #181: mantêm-se.
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.5.15, A.5.16, A.5.18, A.8.2.
+
+**English summary:** On 29 December 2026 the first access audit of the simulated company was carried out. The script reported 57 compliant checks, 10 findings and none unverifiable. The auditor reviewed each finding and lowered one severity. Only then was the key opened, after its fingerprint had been confirmed: all six drawn anomalies were among the findings, and the other two findings were service accounts that already existed. The audit was guided by the assistant and is not independent. The findings have not yet been corrected.
+
 ## Screenshots 
 ### 2026-09-23
 
