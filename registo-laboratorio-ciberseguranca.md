@@ -12584,6 +12584,89 @@ Só depois de gravadas as 10 conclusões. SHA-256 da chave confirmado antes de a
 
 **English summary:** On 29 December 2026 the first access audit of the simulated company was carried out. The script reported 57 compliant checks, 10 findings and none unverifiable. The auditor reviewed each finding and lowered one severity. Only then was the key opened, after its fingerprint had been confirmed: all six drawn anomalies were among the findings, and the other two findings were service accounts that already existed. The audit was guided by the assistant and is not independent. The findings have not yet been corrected.
 
+## Entrada #183 — Sessão de 01/01/2027: constatações da 1.ª auditoria corrigidas no AD (de 10 para 3)
+
+**Data:** 2027-01-01.
+
+**Fase:** 11, entre o bloco 11.1 (concluído) e o 11.2.
+
+**Máquinas usadas:** DC (PowerShell); Windows 11 (Dashboard do Wazuh, interface do OPNsense); anfitrião. OPNsense e Wazuh ligados.
+
+**Convenção:** a mesma da #155 a #182.
+
+**Objetivo:** corrigir no AD as constatações da 1.ª auditoria e comprovar a correção.
+
+---
+
+### 1. Início de sessão [FACTO]
+
+- **R5** (19:09, VMs desligadas): `/` 84% (aviso, junto ao nível de ação de 85%), `/home` 73%, `/mnt/VMs` 73%.
+- Lab em estado `operacional` às 19:14.
+- **Regra 3.2** (Discover, últimos 7 dias, já com o DC): Suricata 0; regras próprias de nível 10 ou superior 0. Controlos: canário (100210) 707; regras próprias de qualquer nível 774. Ficam revistos os eventos do DC que a #182 deixou por ver.
+- **Hora:** OPNsense com o par ativo 194.117.47.42, stratum 2, `reach` 377, desvio +0,236 ms.
+- Aviso de atualização do WireGuard no Windows 11: não aplicada, fica para uma sessão de atualizações.
+
+### 2. Consulta prévia ao registo (R1) e ponto de regresso
+
+- `organizacao-simulada-acessos.md`, secções 3, 8 e 11: a Gerência autoriza e a Administração de sistemas executa; a `adm.rui.valadas` não pode alterar o `P-Gestao-Contas`.
+- [FACTO] Snapshot do DC, com a VM desligada (#142): `2027-01-01-antes-correcoes`.
+
+### 3. Autorização [DECISÃO]
+
+- 19:30: autorizada a desativação da `carla.rebocho` e a sua retirada do `F-Armazem`.
+- 19:51: aprovadas em conjunto as restantes correções. A do `bruno.falcato` já tinha sido executada (19:50), a pedido condicionado à autorização; fica registada como confirmada depois de feita.
+- [LIMITAÇÃO] O Pedro fez os dois papéis (Gerência e Administração de sistemas). A autorização foi dada na conversa com a assistente, sem outro registo.
+
+### 4. Credencial da `adm.rui.valadas`
+
+- [FACTO] A primeira tentativa foi recusada (`BadPwdCount` 1, conta não bloqueada). Resultou depois de copiar de novo a palavra-passe do gestor, com cuidado na seleção.
+- [FACTO] Entrada no gestor de passwords: «AD adm.rui.valadas (lab)».
+
+### 5. Correções [FACTO]
+
+| Hora (Wazuh) | Evento | Correção | Autor | Constatação |
+|---|---|---|---|---|
+| 19:42:36 | 4725 | `carla.rebocho` desativada | `adm.rui.valadas` | 2 |
+| 19:46:48 | remoção de grupo | `carla.rebocho` fora do `F-Armazem` | `adm.rui.valadas` | 5 |
+| 19:50:37 | remoção de grupo | `bruno.falcato` fora do `F-Vendas` | `adm.rui.valadas` | 3 |
+| 19:52:40 | remoção de grupo | `marta.quintela` fora do `A-Faturacao-L` | `adm.rui.valadas` | 6 |
+| 19:54:09 | remoção de grupo | `F-Vendas` fora do `F-Armazem` | `adm.rui.valadas` | 4 |
+| 19:59:56 | 4725 | `ines.falardo` desativada | `adm.rui.valadas` | 1 (parcial) |
+| 20:00:05 | remoção de grupo | `F-Gerencia` fora do `P-Gestao-Contas` | `Administrator` | 7 e 8 |
+
+- A consulta `4725 or 4729 or 4733` na última hora devolveu 7 registos, os 7 esperados.
+- [DECISÃO] A última foi feita com a `Administrator`, porque a `adm.rui.valadas` não pode alterar o próprio grupo. É um uso de manutenção, fora de uma emergência.
+
+### 6. Verificação com o script de auditoria [FACTO]
+
+Execução às 20:04:12, relatório `acessos-20270101-200412`; script e referência R1 iguais aos da 1.ª auditoria.
+
+| | 1.ª auditoria (29/12) | 01/01 |
+|---|---|---|
+| Conformes | 57 | 62 |
+| Constatações | 10 | 3 |
+| Não verificáveis | 0 | 0 |
+
+As 3 que ficam, todas de gravidade baixa: `ines.falardo` (AC-01: desativada, mas não consta de nenhuma fonte), `svc_gmsa01` e `svc_gmsa02` (AC-06).
+
+- Isto é uma verificação das correções, não é a 2.ª auditoria.
+- [FACTO] O total de linhas do relatório não é fixo: há uma linha conforme por grupo certo e uma linha por cada constatação. Linha de base (#180): 64. Hoje: 65, pela conta `ines.falardo`, que continua a existir. 1.ª auditoria: 67, porque o `F-Armazem` e o `P-Gestao-Contas` tinham duas constatações cada. Os critérios e a referência (R1) são os mesmos; o número de linhas varia com as constatações.
+
+### 7. Limitações
+
+- [LIMITAÇÃO] Os comandos foram dados pela assistente e executados pelo Pedro.
+- [LIMITAÇÃO] O script verifica estados e pertenças a grupos, não permissões nem acesso a ficheiros.
+
+### 8. Estado no fim
+
+- Concluído: constatações altas e médias corrigidas.
+- [POR EXECUTAR]: decidir sobre as 3 constatações baixas (apagar, ou aceitar com prazo); decidir sobre o snapshot (R7).
+- Pendentes das #176 a #182: mantêm-se.
+
+**Domínios relacionados:** ISO/IEC 27001:2022 A.5.15, A.5.16, A.5.18, A.8.2.
+
+**English summary:** On 1 January 2027 the findings of the first access audit were corrected in Active Directory, with a snapshot taken beforehand. Most corrections followed approval; the one for `bruno.falcato` was made on a conditional request and confirmed afterwards. Wazuh recorded the seven changes with author and time. Running the same audit script again gave 62 compliant checks and 3 low findings, down from 10. One correction needed the built-in Administrator account. This is a check of the corrections, not the second audit, and the same person approved and executed the changes.
+
 ## Screenshots 
 ### 2026-09-23
 
